@@ -83,7 +83,8 @@ touch the folder by hand — the dashboard manages them.
 4. Press **+ new**, name the file, paste the script, press **save**.
 5. Toggle the script **on**. It starts immediately — no restart.
 
-Errors and anything the script logs appear in the log panel under the editor.
+Errors and anything the script logs appear in the log panel under the editor. Its **copy** button copies the whole
+log (the last 200 lines) as plain text — ask the user to paste it when you need to see what a script did.
 
 ### Discovering your own values
 
@@ -455,6 +456,43 @@ Before writing a script that presses anything, tell the user to:
 - **Burst capped** — at most 8 events in a single tick.
 - **Hold capped** — `Hold` is clamped to 2000 ms.
 
+### Every action returns a result
+
+Each `Input.*` and `Mouse.*` action returns `true` when it was sent and `false` when it was
+blocked (input off, game not focused, rate limit, burst cap) or the key name is unknown. A
+press that matters must not be lost to the rate limit — keep it pending and try again on the
+next tick: `if Input.Press("e") then pending = false end`.
+
+### Keys held with `Down`
+
+A key or button pressed with `Down` stays down until its `Up`. That `Up` is never blocked and
+does not count against the rate limit. The overlay also releases everything a script holds
+when input is switched off (the panic key), when the game loses focus, and when scripts stop
+or reload. After such a release the script's own "I hold this" flag is stale: an extra `Up`
+is harmless.
+
+### Blocking a key — take the player's own key away from the game
+
+| Call | Returns |
+|---|---|
+| `Input.Block(key)` | `true` when the key is blocked. Lasts to the end of the next tick — call it every tick while the script wants the key |
+| `Input.WasPressed(key)` | `true` once for each press of a blocked key; the game did not get that press |
+
+- **One press, one owner.** The moment the key goes down decides. Blocked: the whole press
+  (also a long hold) stays away from the game. Not blocked: the whole press goes to the game,
+  also when the script starts to block it during the hold.
+- A key the script sends itself always reaches the game — also the blocked key. Use that as
+  the fallback: `Input.Press(key)`.
+- `Input.IsDown(key)` is true for a blocked key while the player holds it.
+- **The key comes back by itself.** Nothing is blocked while input is off (the panic key),
+  scripts are stopped, another window is in front, or Alt / the Windows key is held. When the
+  script stops calling `Input.Block`, the key is free one tick later.
+- Shift, Ctrl and Alt cannot be blocked (`Input.Block` returns `false`).
+- **Block as little as possible.** A script cannot see an open chat or search box, so a
+  blocked key typed there goes to the script. Block only while the script would really act
+  (for example only in a map and only while the skill is ready), never all the time.
+- Poll with a tick interval of 16 or 32 ms so the reaction feels instant.
+
 ### `Input`
 
 | Call | Effect |
@@ -478,6 +516,19 @@ Coordinates are overlay-window pixels — the same space as a monster handle's `
 | `Mouse.Wheel(delta)` | scroll |
 
 `button` is `"left"` (default), `"right"` or `"middle"`.
+
+### Held keys — a read, not gated
+
+| Call | Returns |
+|---|---|
+| `Input.IsDown(key)` | `true` while the player holds that key down |
+| `Mouse.IsDown(button)` | `true` while the player holds that mouse button down |
+
+These two send nothing, so they work with **input enabled** off and have no rate limit. They
+return `false` while the game window is not focused, and for an unknown key name. A key that
+a script itself holds down (`Input.Down`) counts as held too. `Mouse.IsDown` also accepts the
+side buttons `"x1"` and `"x2"`. Typical use: act only while the player holds a button — put
+`if not Mouse.IsDown("right") then return end` near the top of `tick()`.
 
 ### Key names
 
@@ -704,6 +755,105 @@ end
 
 Ready does not check mana. For an expensive skill add
 `if POEMEMORY.Player.Mana.Pct < 20 then return end`.
+
+### Right mouse priority, PoE2 — needs input
+
+```lua
+-- Right mouse priority.
+-- Hold the right mouse button: the game uses the right mouse skill by itself.
+-- While that skill has no use left (cooldown), this script presses the fallback key instead.
+-- Needs "input enabled" in the SCRIPTING tab.
+
+local MAIN_SLOT = 3      -- skill bar slot of the right mouse button (1 = left, 2 = middle, 3 = right)
+local FALLBACK  = "q"    -- key pressed while the right mouse skill is not ready
+
+function tick()
+  local player = POEMEMORY.Player
+  local main = player:Skill(MAIN_SLOT)       -- asked every tick, so the skill bar stays up to date
+  if not Mouse.IsDown("right") then return end
+  if main == nil or main.Empty or main.Ready then return end
+
+  local fallback = player:SkillByKey(FALLBACK)
+  if fallback ~= nil and not fallback.Ready then return end   -- the fallback is on cooldown too
+
+  Input.Press(FALLBACK)
+end
+```
+
+It presses only while the player holds the right mouse button; the game itself uses the right
+mouse skill as long as that skill has a use left. A skill with several uses counts as ready
+until its last use is gone.
+
+### Smart dodge key, PoE2 — needs input
+
+```lua
+-- Smart dodge key - PoE2. Nothing to change in the game options.
+-- While the skill on E is ready, SPACE belongs to this script: the game does not get it, and the script
+-- presses E for you. While E is not ready, SPACE goes to the game as always (dodge roll).
+-- Needs "input enabled" in the SCRIPTING tab, and a tick interval of 16 or 32 ms.
+
+local TRIGGER = "space"   -- the key you press
+local SKILL   = "e"       -- the skill that goes first when it is ready
+local WINDOW  = 300       -- ms: a press that could not be sent in this time is dropped
+
+local pressedAt = nil     -- time of a blocked press that still waits for its action
+
+function tick()
+  local skill = POEMEMORY.Player:SkillByKey(SKILL)   -- asked every tick, so the skill bar stays up to date
+  local ready = skill ~= nil and skill.Ready
+              and POEMEMORY.Area.IsMap               -- in a town or hideout SPACE stays with the game
+
+  if ready then Input.Block(TRIGGER) end             -- every tick; the block ends when these calls stop
+  if Input.WasPressed(TRIGGER) then pressedAt = now() end
+
+  if pressedAt ~= nil then
+    if now() - pressedAt > WINDOW then
+      pressedAt = nil                                -- too late, drop it
+    elseif ready then
+      if Input.Press(SKILL) then pressedAt = nil end
+    elseif Input.Press(TRIGGER) then                 -- E was used in the same moment: dodge after all
+      pressedAt = nil
+    end
+  end
+end
+```
+
+SPACE is blocked only in a map and only while the skill on E is ready, so the dodge roll
+itself stays untouched. Ready does not check mana.
+
+### Long left hold, PoE2 — needs input
+
+```lua
+-- Long left hold - PoE2.
+-- Hold the left mouse button longer than HOLD_MS. The script then holds LONG_KEY down until you let go,
+-- so the game uses that skill instead of the left click.
+-- Needs "input enabled" in the SCRIPTING tab.
+
+local LONG_KEY  = "r"     -- key held down after a long left hold
+local HOLD_MS   = 1000    -- how long the left button must be held first (ms)
+
+local leftSince = nil     -- when the left button went down
+local holding   = false   -- this script holds LONG_KEY down
+
+function tick()
+  local down = Mouse.IsDown("left") and POEMEMORY.Area.IsMap  -- in a town or hideout: nothing
+  if not down then
+    leftSince = nil
+    if holding and Input.Up(LONG_KEY) then holding = false end -- you let go: release the key
+    return
+  end
+
+  if leftSince == nil then leftSince = now() end
+  if not holding and now() - leftSince >= HOLD_MS then
+    if Input.Down(LONG_KEY) then holding = true end
+  end
+end
+```
+
+After a left hold of `HOLD_MS` the script holds `LONG_KEY` down and releases it when the
+button goes up. The left click still reaches the game, but of two held skills the game uses
+the newer one — so "use key X instead of a held mouse button" needs only `Input.Down` /
+`Input.Up`, no block.
 
 ### Melee auto-attack nearest — needs input
 

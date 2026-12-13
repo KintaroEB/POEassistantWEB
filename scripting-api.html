@@ -578,6 +578,26 @@ log("player at " .. POEMEMORY.Player.X .. ", " .. POEMEMORY.Player.Y)</pre>
                 <div class="member"><div class="sig"><span class="name">Mouse.Down</span><span class="args">([button])</span> &nbsp; <span class="name">Mouse.Up</span><span class="args">([button])</span></div><div class="desc">Press / release a mouse button explicitly.</div></div>
                 <div class="member"><div class="sig"><span class="name">Mouse.Wheel</span><span class="args">(delta)</span></div><div class="desc">Scroll — 120 is one notch; sign is direction.</div></div>
             </div>
+
+            <h3>Held keys <span style="color:var(--faint);font-weight:400">— what you hold down right now</span></h3>
+            <div class="members">
+                <div class="member"><div class="sig"><span class="name">Input.IsDown</span><span class="args">(key)</span> <span class="ret">bool</span></div><div class="desc"><b>true</b> while you hold that key down.</div></div>
+                <div class="member"><div class="sig"><span class="name">Mouse.IsDown</span><span class="args">([button])</span> <span class="ret">bool</span></div><div class="desc"><b>true</b> while you hold that mouse button down. <b>button</b> = <code class="inl">"left"</code> (default) / <code class="inl">"right"</code> / <code class="inl">"middle"</code>, or a side button <code class="inl">"x1"</code> / <code class="inl">"x2"</code>.</div></div>
+            </div>
+            <div class="note"><span class="lead">A read, not an output</span>These two send nothing, so they work with input switched <b>off</b> and have no rate limit. They answer <b>false</b> while the game window is not focused. A key that a script itself holds down counts as held too.</div>
+
+            <h3>Did it go out? <span style="color:var(--faint);font-weight:400">— every action answers</span></h3>
+            <p>Every <code class="inl">Input.*</code> and <code class="inl">Mouse.*</code> action answers <b>true</b> when it was sent, and <b>false</b> when it was blocked (input off, game not focused, rate limit) or the key name is unknown. So a script can try again on its next tick instead of losing the press: <code class="inl">if Input.Press("e") then done = true end</code>.</p>
+            <div class="note"><span class="lead">Keys held with Down</span>A key or button you press with <code class="inl">Down</code> stays down until its <code class="inl">Up</code>. That <code class="inl">Up</code> is never blocked and does not count against the rate limit. The overlay also lets go of everything a script holds when input is switched off (the panic key), when the game loses focus, and when scripts stop or reload &mdash; so no key stays stuck.</div>
+
+            <h3>Blocking a key <span style="color:var(--faint);font-weight:400">— take your own key away from the game</span></h3>
+            <div class="members">
+                <div class="member"><div class="sig"><span class="name">Input.Block</span><span class="args">(key)</span> <span class="ret">bool</span></div><div class="desc">Keep your presses of that key from the game. It lasts until the end of the next tick, so call it on <b>every tick</b> for as long as the script wants the key. <b>true</b> when the key is blocked.</div></div>
+                <div class="member"><div class="sig"><span class="name">Input.WasPressed</span><span class="args">(key)</span> <span class="ret">bool</span></div><div class="desc"><b>true</b> one time for each press of a blocked key. The game did not get that press &mdash; the script decides what it does.</div></div>
+            </div>
+            <div class="note"><span class="lead">One press, one owner</span>The moment you press the key decides. Blocked: the whole press stays away from the game, also a long hold. Not blocked: the whole press goes to the game as always. A key the script sends itself always reaches the game &mdash; also the blocked key. <code class="inl">Input.IsDown</code> is true for a blocked key while you hold it.</div>
+            <div class="note"><span class="lead">The key comes back by itself</span>A block needs input switched on. Nothing is blocked while input is off (the panic key), while scripts are stopped, while another window is in front, or while you hold Alt or the Windows key. Stop calling <code class="inl">Input.Block</code> and the key is free again one tick later. Shift, Ctrl and Alt cannot be blocked.</div>
+            <div class="note warn"><span class="lead">⚠ Chat and search boxes</span>A script cannot see that you are typing. A blocked key that you type in the chat goes to the script, not into the text. Block a key only while the script really needs it &mdash; the example <b>Smart dodge key</b> blocks SPACE only in a map and only while its skill is ready.</div>
 <pre class="lua">-- right-click the closest on-screen monster within melee range, once/sec
 local MELEE = 20
 local last = 0
@@ -608,6 +628,7 @@ end</pre>
             <div class="chips">
                 <span class="kbd">left</span><span class="kbd">right</span><span class="kbd">middle</span>
             </div>
+            <p>The side buttons <code class="inl">"x1"</code> and <code class="inl">"x2"</code> work for <code class="inl">Mouse.IsDown</code> only.</p>
         </section>
 
         <!-- NOTES -->

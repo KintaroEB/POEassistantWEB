@@ -671,6 +671,99 @@ end</pre></div>
         </div>
 
         <div class="ex" style="--ec: var(--danger)">
+            <div class="ex-head"><span class="ex-title">Right mouse priority &mdash; PoE2</span><span class="ex-tag input">needs input</span></div>
+            <p class="ex-desc">Hold the right mouse button. The game uses your right mouse skill as long as it has a use left. When it has none, the script presses a second skill's key for you &mdash; until the first one is back.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">MAIN_SLOT</code> (the mouse slot you hold: 1 left, 2 middle, 3 right), <code class="inl">FALLBACK</code> (the key of the second skill). For another button, also change the name in <code class="inl">Mouse.IsDown("right")</code>.</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Right mouse priority.
+-- Hold the right mouse button: the game uses the right mouse skill by itself.
+-- While that skill has no use left (cooldown), this script presses the fallback key instead.
+-- Needs "input enabled" in the SCRIPTING tab.
+
+local MAIN_SLOT = 3      -- skill bar slot of the right mouse button (1 = left, 2 = middle, 3 = right)
+local FALLBACK  = "q"    -- key pressed while the right mouse skill is not ready
+
+function tick()
+  local player = POEMEMORY.Player
+  local main = player:Skill(MAIN_SLOT)       -- asked every tick, so the skill bar stays up to date
+  if not Mouse.IsDown("right") then return end
+  if main == nil or main.Empty or main.Ready then return end
+
+  local fallback = player:SkillByKey(FALLBACK)
+  if fallback ~= nil and not fallback.Ready then return end   -- the fallback is on cooldown too
+
+  Input.Press(FALLBACK)
+end</pre></div>
+            <p class="ex-tune" style="margin-top:9px"><b>It only presses while you hold the button.</b> Let go and the script does nothing. A skill with several uses counts as ready until its last use is gone.</p>
+        </div>
+
+        <div class="ex" style="--ec: var(--danger)">
+            <div class="ex-head"><span class="ex-title">Smart dodge key &mdash; PoE2</span><span class="ex-tag input">needs input</span></div>
+            <p class="ex-desc">Press SPACE. While the skill on E is ready, the script takes that press and uses E for you. While E is on cooldown, SPACE is the dodge roll as always. Nothing changes in the game options.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">TRIGGER</code> (the key you press), <code class="inl">SKILL</code> (the key of the skill that goes first). Use a tick interval of 16 or 32 ms.</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Smart dodge key - PoE2. Nothing to change in the game options.
+-- While the skill on E is ready, SPACE belongs to this script: the game does not get it, and the script
+-- presses E for you. While E is not ready, SPACE goes to the game as always (dodge roll).
+-- Needs "input enabled" in the SCRIPTING tab, and a tick interval of 16 or 32 ms.
+
+local TRIGGER = "space"   -- the key you press
+local SKILL   = "e"       -- the skill that goes first when it is ready
+local WINDOW  = 300       -- ms: a press that could not be sent in this time is dropped
+
+local pressedAt = nil     -- time of a blocked press that still waits for its action
+
+function tick()
+  local skill = POEMEMORY.Player:SkillByKey(SKILL)   -- asked every tick, so the skill bar stays up to date
+  local ready = skill ~= nil and skill.Ready
+              and POEMEMORY.Area.IsMap               -- in a town or hideout SPACE stays with the game
+
+  if ready then Input.Block(TRIGGER) end             -- every tick; the block ends when these calls stop
+  if Input.WasPressed(TRIGGER) then pressedAt = now() end
+
+  if pressedAt ~= nil then
+    if now() - pressedAt &gt; WINDOW then
+      pressedAt = nil                                -- too late, drop it
+    elseif ready then
+      if Input.Press(SKILL) then pressedAt = nil end
+    elseif Input.Press(TRIGGER) then                 -- E was used in the same moment: dodge after all
+      pressedAt = nil
+    end
+  end
+end</pre></div>
+            <p class="ex-tune" style="margin-top:9px"><b>Two things to know.</b> Ready does not check mana: with the skill ready but no mana, the press does nothing. And in a map, a SPACE typed in the chat becomes the skill key while the skill is ready &mdash; a script cannot see the chat.</p>
+        </div>
+
+        <div class="ex" style="--ec: var(--danger)">
+            <div class="ex-head"><span class="ex-title">Long left hold &mdash; PoE2</span><span class="ex-tag input">needs input</span></div>
+            <p class="ex-desc">Hold left click for more than a second. The script then holds a skill key down for you until you let go. The game uses that skill instead of the left click &mdash; of two held skills, the newer one wins.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">LONG_KEY</code> (the key of the skill), <code class="inl">HOLD_MS</code> (how long you must hold first).</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Long left hold - PoE2.
+-- Hold the left mouse button longer than HOLD_MS. The script then holds LONG_KEY down until you let go,
+-- so the game uses that skill instead of the left click.
+-- Needs "input enabled" in the SCRIPTING tab.
+
+local LONG_KEY  = "r"     -- key held down after a long left hold
+local HOLD_MS   = 1000    -- how long the left button must be held first (ms)
+
+local leftSince = nil     -- when the left button went down
+local holding   = false   -- this script holds LONG_KEY down
+
+function tick()
+  local down = Mouse.IsDown("left") and POEMEMORY.Area.IsMap  -- in a town or hideout: nothing
+  if not down then
+    leftSince = nil
+    if holding and Input.Up(LONG_KEY) then holding = false end -- you let go: release the key
+    return
+  end
+
+  if leftSince == nil then leftSince = now() end
+  if not holding and now() - leftSince &gt;= HOLD_MS then
+    if Input.Down(LONG_KEY) then holding = true end
+  end
+end</pre></div>
+            <p class="ex-tune" style="margin-top:9px"><b>Maps only.</b> In a town or hideout it does nothing. A script cannot see an open window: a long left hold on a window in a map holds the key down too.</p>
+        </div>
+
+        <div class="ex" style="--ec: var(--danger)">
             <div class="ex-head"><span class="ex-title">Melee auto-attack nearest</span><span class="ex-tag input">needs input</span></div>
             <p class="ex-desc">Right-click the closest on-screen monster within melee range, once per second. The cursor jumps to the target to aim.</p>
             <p class="ex-tune"><b>Tune:</b> <code class="inl">MELEE</code> (grid range — measure it, see the note below), the <code class="inl">1000</code> ms rate, and the button (<code class="inl">"right"</code>).</p>
