@@ -152,7 +152,7 @@
     <header class="page-head">
         <div class="brand"><span class="logo">⚡</span> POE Assistant</div>
         <h1>Overlay POE &mdash; Skill Scripts</h1>
-        <p>four ways to use your skill bar &mdash; from one key to a full target picker. PoE2 only.</p>
+        <p>four ways to use your skill bar &mdash; from one key to a full target picker &mdash; and a <a href="#full-set" style="color:var(--accent-2)">full set</a> from a real character. PoE2 only.</p>
         <a class="back" href="index.html">← back to POE Assistant</a>
         <a class="back" href="scripting-examples.html">all example scripts</a>
         <a class="back" href="scripting-api.html#skills">skills API reference →</a>
@@ -168,13 +168,13 @@
         </div>
 
         <div class="note">
-            <span class="lead">⚠ All four scripts press keys</span>
+            <span class="lead">⚠ These scripts press keys</span>
             Turn on <b>input enabled</b> in the SCRIPTING tab and bind a <b>panic key</b> in the HOTKEYS tab first. Then open <b>show character current values</b> and check which key each of your skills sits on &mdash; the keys below are only examples.
         </div>
 
         <div class="note" style="border-left-color:#f2c94c;background:rgba(242,201,76,0.06)">
-            <span class="lead">Three rules every script here follows</span>
-            <b>Ready</b> means off cooldown only &mdash; mana is not checked, so add a mana line for expensive skills.
+            <span class="lead">Three rules for skill scripts</span>
+            <b>Ready</b> means you can use the skill now: it is off cooldown, and the game does not refuse it &mdash; so mana, Glory, a charge-up and the weapon count too. A mana line is only needed to keep a reserve.
             Every skill handle can be <b>nil</b> for the first tick or two, so each script checks it.
             Pick skills by <b>key</b> (<code class="inl">:SkillByKey("R")</code>) or slot, never by <code class="inl">.Id</code>.
         </div>
@@ -198,7 +198,7 @@ function tick()
   if now() - last &lt; GAP then return end
 
   local s = POEMEMORY.Player:SkillByKey(KEY)
-  if not (s and s.Ready) then return end   -- nil on the first ticks, or cooling
+  if not (s and s.Ready) then return end   -- nil on the first ticks, or not usable now
 
   last = now()
   Input.Press(KEY)
@@ -235,7 +235,7 @@ function tick()
     end
   end
 end</pre></div>
-            <p class="ex-tune" style="margin-top:9px"><b>Why <code class="inl">s.HasCooldown</code>:</b> a skill with no cooldown is <i>always</i> ready. Put one in the list and it would win every time and block the skills below it. This rotation is for cooldown skills only.</p>
+            <p class="ex-tune" style="margin-top:9px"><b>Why <code class="inl">s.HasCooldown</code>:</b> a skill with no cooldown is ready whenever the game allows it. Put one in the list and it would win almost every time and block the skills below it. This rotation is for cooldown skills only.</p>
             <p class="ex-tune"><b>Skills with more than one use</b> (a support gem that adds uses) just work: <code class="inl">.Ready</code> stays true while any use is left.</p>
         </div>
 
@@ -245,7 +245,7 @@ end</pre></div>
 
         <div class="ex" style="--ec: #c792ea">
             <div class="ex-head"><span class="ex-lvl" style="--lc: #c792ea">advanced</span><span class="ex-title">Situational skills with cast check</span><span class="ex-tag input">needs input</span></div>
-            <p class="ex-desc">Each skill gets its own <b>rule</b>: save the big one for rares and uniques, use the area skill on packs, and the small one on anything. After each press the script watches <code class="inl">.CastCount</code>. If the count does not go up, the cast failed (no mana, stunned, wrong key), and that skill gets a short pause instead of being pressed again and again.</p>
+            <p class="ex-desc">Each skill gets its own <b>rule</b>: save the big one for rares and uniques, use the area skill on packs, and the small one on anything. After each press the script watches <code class="inl">.CastCount</code>. If the count does not go up, the cast failed (you were stunned, the press was lost, or it is the wrong key), and that skill gets a short pause instead of being pressed again and again.</p>
             <p class="ex-tune"><b>Tune:</b> the <code class="inl">RULES</code> list (key + condition), <code class="inl">CONFIRM</code>, <code class="inl">BACKOFF</code>, <code class="inl">GAP</code>.</p>
             <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- first matching rule wins; M is POEMEMORY.World.Monsters
 local RULES = {
@@ -298,7 +298,7 @@ function tick()
     end
   end
 end</pre></div>
-            <p class="ex-tune" style="margin-top:9px"><b>Why check <code class="inl">.CastCount</code>:</b> a key press that does nothing looks exactly like one that works. <code class="inl">.Ready</code> does not know about mana, so without this check the script would hammer a skill you cannot afford. The count goes up by 1 on every real cast, so it is the honest answer.</p>
+            <p class="ex-tune" style="margin-top:9px"><b>Why check <code class="inl">.CastCount</code>:</b> a key press that does nothing looks exactly like one that works. A press can still be lost &mdash; you are stunned, or the game drops it &mdash; and <code class="inl">.Ready</code> cannot tell you that. The count goes up by 1 on every real cast, so it is the proof.</p>
             <p class="ex-tune"><b>Add your own rules</b> &mdash; any test works inside <code class="inl">when</code>, for example <code class="inl">POEMEMORY.Player.Life.Pct &lt; 40</code>, or <code class="inl">M:CountMatching("Volatile", 30) &gt; 0</code>.</p>
         </div>
 
@@ -361,6 +361,298 @@ end</pre></div>
             <p class="ex-tune"><b>Two extremes:</b> <code class="inl">PULL = 0</code> is plain "nearest monster". <code class="inl">PULL = 1000</code> is strict "highest rarity first, nearest only breaks ties".</p>
             <p class="ex-tune"><b>Skill on a mouse button?</b> Use <code class="inl">POEMEMORY.Player:Skill(3)</code> to read it, and replace the last two lines with <code class="inl">Mouse.ClickAt(m.ScreenX, m.ScreenY, "right")</code>.</p>
             <p class="ex-tune"><b>Why remember an Id:</b> monster handles must not be kept between ticks. The <code class="inl">.Id</code> number is stable, so the script keeps that and finds the monster again in the next tick's list.</p>
+        </div>
+
+        <!-- ================= 5 · FULL SET ================= -->
+        <div class="cat" id="full-set" style="--cc: #35d6ff"><span class="dot"></span>5 &middot; A full set</div>
+        <p class="cat-sub">four scripts from a real character, made to run together &mdash; left click, right click, SPACE, and a box on the prey</p>
+
+        <div class="note" style="border-left-color:#35d6ff;background:rgba(53,214,255,0.06)">
+            <span class="lead">Before you copy them</span>
+            Save each one as its own script. Set the <b>tick interval</b> to 16 or 32 ms. The keys fit one build &mdash; change them at the top of each script. The skills here sit on left, middle and right mouse, and on Q, E, R and T. The left click script needs a current overlay version.
+        </div>
+
+        <div class="ex" style="--ec: #35d6ff">
+            <div class="ex-head"><span class="ex-title">Left click: hold for more</span><span class="ex-tag input">needs input</span></div>
+            <p class="ex-desc">Hold left click for half a second. With normal enemies the script holds R down for you. Near a <b>unique</b> enemy, Q and your left click take turns instead: one cast each, for as long as you hold.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">LONG_KEY</code>, <code class="inl">UNIQUE_KEY</code>, <code class="inl">HOLD_MS</code> (how long you hold first), <code class="inl">UNIQUE_RANGE</code> (grid units). Set <code class="inl">DEBUG</code> to <code class="inl">true</code> to see every turn in the log.</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Long left hold - PoE2.
+-- Hold the left mouse button longer than HOLD_MS, in a map:
+--   no unique enemy near: the script holds LONG_KEY down, so the game uses that skill instead of the left click
+--   a unique enemy near:  UNIQUE_KEY and the left click take turns, one cast each, for as long as you hold
+-- Needs "input enabled" in the SCRIPTING tab, and a tick interval of 16 or 32 ms.
+
+local HOLD_MS      = 500  -- how long the left button must be held first (ms)
+local LONG_KEY     = "r"  -- key held down while no unique enemy is near
+local UNIQUE_KEY   = "q"  -- key that takes turns with the left click near a unique enemy
+local UNIQUE_RANGE = 100  -- how near the unique enemy must be (grid units)
+local LEFT_SLOT    = 1    -- skill bar slot of the left mouse button
+local LEFT_WAIT    = 150  -- from the start of a left click cast to the press of UNIQUE_KEY (ms)
+local KEY_WAIT     = 150  -- from the start of a UNIQUE_KEY cast to the next left click (ms); grows by itself
+local KEY_WAIT_MAX = 300  --   ... up to this time
+local MAX_WAIT     = 1500 -- a turn without a cast ends after this time (ms)
+local PAUSE        = 2000 -- after such a turn of UNIQUE_KEY: left click only for this time (ms)
+local DEBUG        = false -- true = write every turn to the log
+
+local leftSince  = nil    -- when the left button went down
+local leftCount  = nil    -- the left click's cast counter at the last tick
+local leftCastAt = nil    -- when the last left click cast began
+local holding    = nil    -- the key this script holds down right now
+local needLeft   = false  -- the game forgot your left button: press it again
+local pressed    = false  -- this script pressed the left button again during this hold
+local turn       = nil    -- whose cast we wait for: "key", "left", or nil = no unique enemy near
+local turnCount  = 0      -- that skill's cast counter when its turn began
+local turnSince  = 0      -- when the turn began
+local castAt     = nil    -- when the cast of this turn began
+local afterKey   = false  -- this left click turn follows a cast of UNIQUE_KEY
+local pauseUntil = 0      -- UNIQUE_KEY gets no turn before this time
+local named      = false  -- the two skills were written to the log
+
+local function note(text)
+  if DEBUG then log(text) end
+end
+
+-- After another key went up, the game does not go back to a left button that is still held.
+local function release()
+  if holding ~= nil then
+    Input.Up(holding)
+    holding = nil
+    needLeft = true
+  end
+end
+
+local function holdKey(key)
+  if not Input.Down(key) then return false end
+  holding, needLeft = key, false
+  return true
+end
+
+local function beginTurn(who, skill)
+  turn, turnCount, turnSince, castAt = who, skill.CastCount, now(), nil
+end
+
+-- Up and down again, so for the game it is a new press. The button ends DOWN, as your finger has it. The first
+-- Down only asks if sending is allowed right now: an Up without its Down would end your hold.
+local function pressLeftAgain()
+  if not Mouse.IsDown("left") then return end
+  if Mouse.Down("left") then
+    Mouse.Up("left")
+    Mouse.Down("left")
+    needLeft, pressed, turnSince = false, true, now()
+  end
+end
+
+-- True when the skill of this turn began its cast. The counter goes up at the BEGINNING of a cast.
+-- OffCooldown, not Ready: Ready is also false while the game refuses the skill (no mana), and that is no cast.
+local function castBegan(skill)
+  if castAt ~= nil then return true end
+  if skill.CastCount == turnCount and skill.OffCooldown then return false end
+  castAt = now()
+  return true
+end
+
+local function uniqueNear()
+  local range = UNIQUE_RANGE
+  if turn ~= nil then range = range + 20 end                  -- no flip-flop at the edge of the range
+  return POEMEMORY.World.Monsters:UniqueCountWithin(range) &gt; 0
+end
+
+-- UNIQUE_KEY goes up as soon as its cast begins (a tap), and the left click comes a moment later. A left click in
+-- the same moment, or while the key is still down, would cut that cast off.
+local function keyTurn(key, left)
+  if castBegan(key) then
+    if holding == UNIQUE_KEY then
+      note(UNIQUE_KEY .. ": began after " .. math.floor(now() - turnSince) .. " ms")
+      release()
+    end
+    if now() - castAt &gt;= KEY_WAIT then
+      beginTurn("left", left)
+      afterKey = true
+      pressLeftAgain()
+    end
+  elseif now() - turnSince &gt; MAX_WAIT then                    -- it does not work right now
+    note(UNIQUE_KEY .. ": NO cast")
+    pauseUntil = now() + PAUSE
+    release()
+    beginTurn("left", left)
+    afterKey = false
+    pressLeftAgain()
+  end
+end
+
+local function leftTurn(key, left)
+  if needLeft then pressLeftAgain(); return end
+  local first = castAt == nil
+  if castBegan(left) and first then
+    local took = castAt - turnSince
+    note("left: began after " .. math.floor(took) .. " ms")
+    -- It began at once, so it did not wait for the cast before: that one was cut off. Wait longer next time.
+    if afterKey and took &lt; 130 and KEY_WAIT &lt; KEY_WAIT_MAX then
+      KEY_WAIT = math.min(KEY_WAIT + 80, KEY_WAIT_MAX)
+      note(UNIQUE_KEY .. " was cut off - KEY_WAIT is now " .. KEY_WAIT)
+    end
+    afterKey = false
+  end
+  local done = castAt ~= nil and now() - castAt &gt;= LEFT_WAIT
+               or castAt == nil and now() - turnSince &gt; MAX_WAIT
+  if done and key.Ready and now() &gt;= pauseUntil and holdKey(UNIQUE_KEY) then beginTurn("key", key) end
+end
+
+local function takeTurns()
+  if holding == LONG_KEY then release() end
+  local key  = POEMEMORY.Player:SkillByKey(UNIQUE_KEY)
+  local left = POEMEMORY.Player:Skill(LEFT_SLOT)
+  if key == nil or left == nil then return end                -- the skill bar cannot be read right now
+
+  if not named then
+    named = true
+    note(UNIQUE_KEY .. " = " .. key.Id .. ", left = " .. left.Id)
+  end
+  if turn == nil then                                         -- the left click always goes first ...
+    beginTurn("left", left)
+    afterKey = false
+    if leftCastAt ~= nil and leftCastAt &gt;= leftSince then     -- ... and it already did, during this hold
+      castAt = leftCastAt
+      note("start: left click was cast " .. math.floor(now() - castAt) .. " ms ago")
+    end
+  end
+  if turn == "key" then keyTurn(key, left) else leftTurn(key, left) end
+end
+
+-- Remember when the last left click cast began. Asked on every tick, so the skill bar stays up to date and no
+-- cast is missed - also not the first one of a hold.
+local function watchLeft()
+  local left = POEMEMORY.Player:Skill(LEFT_SLOT)
+  if left == nil then return end
+  if leftCount ~= nil and left.CastCount ~= leftCount then leftCastAt = now() end
+  leftCount = left.CastCount
+end
+
+function tick()
+  watchLeft()
+  local down = Mouse.IsDown("left") and POEMEMORY.Area.IsMap  -- in a town or hideout: nothing
+  if not down then                                            -- you let go: release everything
+    release()
+    if pressed then Mouse.Up("left") end
+    leftSince, turn, needLeft, pressed = nil, nil, false, false
+    return
+  end
+
+  if leftSince == nil then leftSince = now() end
+  if now() - leftSince &lt; HOLD_MS then return end
+
+  if uniqueNear() then takeTurns(); return end
+
+  turn = nil
+  if holding == UNIQUE_KEY then release() end
+  if holding == nil then holdKey(LONG_KEY) end
+end</pre></div>
+            <p class="ex-tune" style="margin-top:9px"><b>Why two skills in turns need care.</b> <code class="inl">.CastCount</code> goes up when a cast <b>begins</b>. A press right after that cuts the cast off. So the script taps Q, waits a moment, and then presses left click again &mdash; the game forgets a mouse button that you still hold once another skill was used.</p>
+            <p class="ex-tune"><b>Did the cast begin?</b> The script asks <code class="inl">.CastCount</code> and <code class="inl">.OffCooldown</code> for that, never <code class="inl">.Ready</code>. <code class="inl">.Ready</code> is also false while the game refuses a skill, for example without mana &mdash; and that is no cast.</p>
+        </div>
+
+        <div class="ex" style="--ec: #35d6ff">
+            <div class="ex-head"><span class="ex-title">Right click: second skill on cooldown</span><span class="ex-tag input">needs input</span></div>
+            <p class="ex-desc">Hold right click. The game uses your right mouse skill as long as it has a use left. When it has none &mdash; or the game refuses it, for example without mana &mdash; the script presses T until the first one is back.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">MAIN_SLOT</code> (1 left, 2 middle, 3 right), <code class="inl">FALLBACK</code> (the key of the second skill).</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Right mouse priority.
+-- Hold the right mouse button: the game uses the right mouse skill by itself.
+-- While that skill cannot be used - on cooldown, or the game refuses it, for example without mana -
+-- this script presses the fallback key instead.
+-- Needs "input enabled" in the SCRIPTING tab.
+
+local MAIN_SLOT = 3      -- skill bar slot of the right mouse button (1 = left, 2 = middle, 3 = right)
+local FALLBACK  = "t"    -- key pressed while the right mouse skill is not ready
+
+function tick()
+  local player = POEMEMORY.Player
+  local main = player:Skill(MAIN_SLOT)       -- asked every tick, so the skill bar stays up to date
+  if not Mouse.IsDown("right") then return end
+  if main == nil or main.Empty or main.Ready then return end
+
+  local fallback = player:SkillByKey(FALLBACK)
+  if fallback ~= nil and not fallback.Ready then return end   -- the fallback cannot be used either
+
+  Input.Press(FALLBACK)
+end</pre></div>
+            <p class="ex-tune" style="margin-top:9px"><b>It only presses while you hold the button.</b> A skill with several uses counts as ready until its last use is gone.</p>
+        </div>
+
+        <div class="ex" style="--ec: #35d6ff">
+            <div class="ex-head"><span class="ex-title">SPACE: the right escape</span><span class="ex-tag input">needs input</span></div>
+            <p class="ex-desc">Press SPACE in a map. Enemies near: the skill on E. Nobody near: the skill on the middle mouse button. Not ready, or a <b>unique</b> enemy near: your normal dodge roll. Nothing changes in the game options.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">SKILL</code>, <code class="inl">MOUSE</code> with <code class="inl">MOUSE_SLOT</code>, <code class="inl">RANGE</code> (how near an enemy must be), <code class="inl">UNIQUE_RANGE</code>.</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Smart dodge key - PoE2. Nothing to change in the game options.
+-- You press SPACE in a map:
+--   a unique enemy is near  -&gt; SPACE goes to the game, always (dodge roll)
+--   enemies near            -&gt; the skill on E; not ready -&gt; the middle mouse skill; not ready either -&gt; SPACE
+--   no enemies near         -&gt; the middle mouse skill; not ready -&gt; SPACE (never E)
+-- "Not ready" = on cooldown, or the game refuses the skill, for example without mana.
+-- Needs "input enabled" in the SCRIPTING tab, and a tick interval of 16 or 32 ms.
+
+local TRIGGER      = "space"   -- the key you press
+local SKILL        = "e"       -- only used when enemies are near
+local MOUSE        = "middle"  -- goes first when no enemies are near
+local MOUSE_SLOT   = 2         -- skill bar slot of that mouse button (1 = left, 2 = middle, 3 = right)
+local RANGE        = 50        -- how near an enemy must be (grid units)
+local UNIQUE_RANGE = 100       -- how near a unique enemy must be (grid units)
+local WINDOW       = 300       -- ms: a press that could not be sent in this time is dropped
+
+local pressedAt = nil          -- time of a blocked press that still waits for its action
+
+-- What a press of SPACE does right now: "skill", "mouse", or nil = SPACE itself.
+local function choose()
+  local player = POEMEMORY.Player
+  local e      = player:SkillByKey(SKILL)            -- both asked every tick, so the skill bar stays up to date
+  local m      = player:Skill(MOUSE_SLOT)
+  local near   = POEMEMORY.World.Monsters
+
+  if not POEMEMORY.Area.IsMap then return nil end    -- in a town or hideout SPACE stays with the game
+  if near:UniqueCountWithin(UNIQUE_RANGE) &gt; 0 then return nil end
+  if near:CountWithin(RANGE) &gt; 0 and e ~= nil and e.Ready then return "skill" end
+  if m ~= nil and m.Ready then return "mouse" end
+  return nil
+end
+
+function tick()
+  local action = choose()
+
+  if action ~= nil then Input.Block(TRIGGER) end     -- every tick; the block ends when these calls stop
+  if Input.WasPressed(TRIGGER) then pressedAt = now() end
+
+  if pressedAt == nil then return end
+  if now() - pressedAt &gt; WINDOW then pressedAt = nil; return end   -- too late, drop it
+
+  local sent
+  if action == "skill" then
+    sent = Input.Press(SKILL)
+  elseif action == "mouse" then
+    sent = Mouse.Click(MOUSE)
+  else
+    sent = Input.Press(TRIGGER)                      -- it changed in the same moment: dodge after all
+  end
+  if sent then pressedAt = nil end
+end</pre></div>
+            <p class="ex-tune" style="margin-top:9px"><b>SPACE is only taken while the script would use a skill.</b> At all other times the game gets the key as always. One thing to know: a script cannot see the chat, so a SPACE that you type there in a map can use a skill.</p>
+        </div>
+
+        <div class="ex" style="--ec: #35d6ff">
+            <div class="ex-head"><span class="ex-title">Box on your Bloodstalker prey</span><span class="ex-tag safe">no setup</span></div>
+            <p class="ex-desc">Draws a small cyan box on the enemy that carries your Bloodstalker mark. A mark from a party member gets no box.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">PREY</code> (the id of the debuff), and the color and size in <code class="inl">m:Mark</code>. For any other debuff, see <b>Box every enemy with your debuff</b> in <a href="scripting-examples.html" style="color:var(--accent-2)">all examples</a>.</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Draws a box on YOUR Bloodstalker prey (PoE2).
+local PREY = "bloodstalker_deathtouched"
+
+function tick()
+  local me = POEMEMORY.Player.Id
+  for _, m in ipairs(POEMEMORY.World.Monsters:Within(100)) do
+    local b = m:Buff(PREY)
+    if b and b.SourceEntityId == me then
+      m:Mark("#00FFFF", 15, 15, 15)
+    end
+  end
+end</pre></div>
+            <p class="ex-tune" style="margin-top:9px"><b>It only looks and draws.</b> This one needs no input.</p>
         </div>
 
     </div>

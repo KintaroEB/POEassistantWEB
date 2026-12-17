@@ -180,7 +180,9 @@
             <a href="#skills">Skills</a>
             <a href="#area">Area</a>
             <a href="#monsters">World.Monsters</a>
+            <a href="#friends">World.Friends</a>
             <a href="#handle">Monster handle</a>
+            <a href="#monsterbuffs">Monster buffs</a>
             <a href="#actions">Actions</a>
             <a href="#input">Input &amp; Mouse</a>
             <a href="#keys">Keys &amp; buttons</a>
@@ -256,13 +258,14 @@ end</pre>
             <div class="members">
                 <div class="member"><div class="sig"><span class="name">.Name</span> <span class="ret">string</span></div><div class="desc">Your character name.</div></div>
                 <div class="member"><div class="sig"><span class="name">.Level</span> <span class="ret">number</span></div><div class="desc">Character level.</div></div>
+                <div class="member"><div class="sig"><span class="name">.Id</span> <span class="ret">number</span></div><div class="desc">Your character's id in this zone (it changes with the zone). Compare it with a buff's <code class="inl">.SourceEntityId</code> to see whether <b>you</b> applied it.</div></div>
                 <div class="member"><div class="sig"><span class="name">.Xp</span> <span class="ret">number</span></div><div class="desc">Total experience.</div></div>
                 <div class="member"><div class="sig"><span class="name">.X</span> <span class="ret">number</span> &nbsp; <span class="name">.Y</span> <span class="ret">number</span></div><div class="desc">Your position in <b>grid units</b> (useful for movement / idle detection between ticks).</div></div>
                 <div class="member"><div class="sig"><span class="name">.IsAlive</span> <span class="ret">bool</span></div><div class="desc"><code class="inl">true</code> while you have positive life.</div></div>
                 <div class="member"><div class="sig"><span class="name">.Life</span> &nbsp; <span class="name">.Mana</span> &nbsp; <span class="name">.Es</span> &nbsp; <span class="name">.Rage</span> <span class="ret">pool</span></div><div class="desc">Vital pools, each with the fields below. <code class="inl">.Es</code> is energy shield. <code class="inl">.Rage</code> works on <b>both games</b> even though they store it differently — see the note under the pool fields.</div></div>
                 <div class="member"><div class="sig"><span class="name">:HasBuff</span><span class="args">(id)</span> &nbsp; <span class="name">:Charges</span><span class="args">(id)</span> &nbsp; <span class="name">:BuffCount</span><span class="args">(id)</span> &nbsp; <span class="name">:Buffs</span><span class="args">()</span></div><div class="desc">What is currently on you, and how many stacks. Full list in <a href="#buffs" style="color:var(--accent-2)">Buffs &amp; charges</a>.</div></div>
                 <div class="member"><div class="sig"><span class="name">:Flask</span><span class="args">(slot)</span> &nbsp; <span class="name">:FlaskCharges</span><span class="args">(slot)</span> &nbsp; <span class="name">.FlaskCount</span> &nbsp; <span class="name">:Flasks</span><span class="args">()</span></div><div class="desc">Your belt, slot by slot. Full list in <a href="#flasks" style="color:var(--accent-2)">Flasks &amp; charms</a>.</div></div>
-                <div class="member"><div class="sig"><span class="name">:SkillReady</span><span class="args">(slot)</span> &nbsp; <span class="name">:Skill</span><span class="args">(slot)</span> &nbsp; <span class="name">:SkillByKey</span><span class="args">(key)</span> &nbsp; <span class="name">.SkillCount</span> &nbsp; <span class="name">:Skills</span><span class="args">()</span></div><div class="desc">Your skill bar, slot by slot, and whether each skill is off cooldown. <b>PoE2 only.</b> Full list in <a href="#skills" style="color:var(--accent-2)">Skills</a>.</div></div>
+                <div class="member"><div class="sig"><span class="name">:SkillReady</span><span class="args">(slot)</span> &nbsp; <span class="name">:Skill</span><span class="args">(slot)</span> &nbsp; <span class="name">:SkillByKey</span><span class="args">(key)</span> &nbsp; <span class="name">.SkillCount</span> &nbsp; <span class="name">:Skills</span><span class="args">()</span></div><div class="desc">Your skill bar, slot by slot, and whether you can use each skill now. <b>PoE2 only.</b> Full list in <a href="#skills" style="color:var(--accent-2)">Skills</a>.</div></div>
             </div>
 
             <h3>Each pool (<code class="inl">.Life</code> / <code class="inl">.Mana</code> / <code class="inl">.Es</code> / <code class="inl">.Rage</code>)</h3>
@@ -281,7 +284,7 @@ if POEMEMORY.Player.Es.Present and POEMEMORY.Player.Es.Pct &lt; 25 then notify("
         <section class="card" id="buffs" style="--c: #5ed3f3">
             <h2><span class="dot"></span>Buffs &amp; charges</h2>
             <p class="sub">what's currently on you — auras, flasks, ailments, and charge stacks</p>
-            <div class="note"><span class="lead">Ids are the game's own strings</span>Lower-case with underscores, exactly as the game names them: <code class="inl">power_charge</code>, <code class="inl">frenzy_charge</code>, <code class="inl">endurance_charge</code>, <code class="inl">ghost_dance_stacks</code>, <code class="inl">mana_leech</code>… Matching is <b>case-insensitive</b>, so don't lose time to capitalisation. Not sure what a buff is called? Print them — see the bottom of this card.</div>
+            <div class="note"><span class="lead">Ids are the game's own strings</span>Lower-case with underscores, exactly as the game names them: <code class="inl">power_charge</code>, <code class="inl">frenzy_charge</code>, <code class="inl">endurance_charge</code>, <code class="inl">ghost_dance_stacks</code>, <code class="inl">mana_leech</code>… Matching is <b>case-insensitive</b>, so don't lose time to capitalisation. Not sure what a buff is called? Print them — see the bottom of this card. For the buffs and debuffs on an <b>enemy</b>, see <a href="#monsterbuffs" style="color:var(--accent-2)">Monster buffs</a>.</div>
 
             <h3>Quick checks <span style="color:var(--faint);font-weight:400">— on <code class="inl">POEMEMORY.Player</code></span></h3>
             <div class="members">
@@ -303,7 +306,7 @@ if POEMEMORY.Player.Es.Present and POEMEMORY.Player.Es.Pct &lt; 25 then notify("
                 <div class="member"><div class="sig"><span class="name">.PercentTimeLeft</span> <span class="ret">number</span></div><div class="desc">0–100.</div></div>
                 <div class="member"><div class="sig"><span class="name">.IsPermanent</span> <span class="ret">bool</span></div><div class="desc">Never expires on its own. Check this instead of comparing against infinity. It looks at <code class="inl">.TimeLeft</code> <b>only</b> — an infinite <code class="inl">.TotalTime</code> does not make a buff permanent.</div></div>
                 <div class="member"><div class="sig"><span class="name">.HasKnownDuration</span> <span class="ret">bool</span></div><div class="desc">True only when <code class="inl">.PercentTimeLeft</code> actually means something — a real countdown <i>and</i> a real total. <code class="inl">false</code> for permanent buffs and for charges. When it is false, read <code class="inl">.TimeLeft</code>.</div></div>
-                <div class="member"><div class="sig"><span class="name">.SourceEntityId</span> <span class="ret">number</span> &nbsp; <span class="name">.FlaskSlot</span> <span class="ret">number</span> &nbsp; <span class="name">.Effectiveness</span> <span class="ret">number</span></div><div class="desc">Who applied it, which flask slot it came from, and its effect strength as a real percentage. <b>PoE2 only</b> — on PoE1 these read 0.</div></div>
+                <div class="member"><div class="sig"><span class="name">.SourceEntityId</span> <span class="ret">number</span> &nbsp; <span class="name">.FlaskSlot</span> <span class="ret">number</span> &nbsp; <span class="name">.Effectiveness</span> <span class="ret">number</span></div><div class="desc">Who applied it (equal to <code class="inl">Player.Id</code> when it was you), which flask slot it came from, and its effect strength as a real percentage. <b>PoE2 only</b> — on PoE1 these read 0.</div></div>
             </div>
 
             <div class="note" style="--c:#ff8a94"><span class="lead">⚠ Lots of time left does NOT mean safe</span>A buff can leave for three different reasons, and only one of them is the clock:<br>
@@ -397,7 +400,7 @@ end</pre>
         <!-- SKILLS -->
         <section class="card" id="skills" style="--c: #f2c94c">
             <h2><span class="dot"></span>Skills &mdash; PoE2</h2>
-            <p class="sub">which skill sits in which slot of your skill bar, and whether it is off cooldown</p>
+            <p class="sub">which skill sits in which slot of your skill bar, whether you can use it now, and its Glory</p>
 
             <div class="note"><span class="lead">Slots go in screen order</span>Slots <b>1</b>, <b>2</b> and <b>3</b> are the top row: left, middle and right mouse button. The keyboard row follows, left to right &mdash; with the default keys <b>4</b> = Q, <b>5</b> = E, <b>6</b> = R, <b>7</b> = T, <b>8</b> = F. Check your own bar once in the popup (see the bottom of this card).</div>
 
@@ -405,7 +408,7 @@ end</pre>
 
             <h3>On <code class="inl">POEMEMORY.Player</code></h3>
             <div class="members">
-                <div class="member"><div class="sig"><span class="name">:SkillReady</span><span class="args">(slot)</span> <span class="ret">bool</span></div><div class="desc"><code class="inl">true</code> when the skill in that slot is off cooldown. <code class="inl">false</code> for an empty slot or a slot your bar does not have. <b>The one you'll use most.</b></div></div>
+                <div class="member"><div class="sig"><span class="name">:SkillReady</span><span class="args">(slot)</span> <span class="ret">bool</span></div><div class="desc"><code class="inl">true</code> when you can use the skill in that slot now: it is off cooldown, and the game does not refuse it. <code class="inl">false</code> for an empty slot or a slot your bar does not have. <b>The one you'll use most.</b></div></div>
                 <div class="member"><div class="sig"><span class="name">:Skill</span><span class="args">(slot)</span> <span class="ret">skill | nil</span></div><div class="desc">The slot as a handle (fields below). An empty slot still gives a handle, with <code class="inl">.Empty</code> = <code class="inl">true</code>. <code class="inl">nil</code> only when your bar has no such slot.</div></div>
                 <div class="member"><div class="sig"><span class="name">:SkillByKey</span><span class="args">(key)</span> <span class="ret">skill | nil</span></div><div class="desc">The slot that shows this key, e.g. <code class="inl">"R"</code> (any case). Mouse slots show no key &mdash; use <code class="inl">:Skill(1)</code> to <code class="inl">:Skill(3)</code> for those.</div></div>
                 <div class="member"><div class="sig"><span class="name">.SkillCount</span> <span class="ret">number</span></div><div class="desc">How many slots your bar shows, empty ones included.</div></div>
@@ -418,18 +421,25 @@ end</pre>
                 <div class="member"><div class="sig"><span class="name">.Key</span> <span class="ret">string</span></div><div class="desc">The key the slot shows, e.g. <code class="inl">Q</code>. Empty for mouse slots. After you change a key in the game options, the new key shows from your next zone on.</div></div>
                 <div class="member"><div class="sig"><span class="name">.Id</span> <span class="ret">string</span></div><div class="desc">The game's internal skill id &mdash; <b>not</b> the name on screen. Ice-Tipped Arrows reads <code class="inl">ShearingBolts</code>, Snipe reads <code class="inl">ChannelledSnipe</code>. Empty on an empty slot.</div></div>
                 <div class="member"><div class="sig"><span class="name">.Empty</span> <span class="ret">bool</span></div><div class="desc">No skill in this slot.</div></div>
-                <div class="member"><div class="sig"><span class="name">.Ready</span> <span class="ret">bool</span></div><div class="desc">Off cooldown. Mana and other costs are <b>not</b> checked. <code class="inl">false</code> on an empty slot.</div></div>
-                <div class="member"><div class="sig"><span class="name">.HasCooldown</span> <span class="ret">bool</span></div><div class="desc"><code class="inl">false</code> when the skill has no cooldown at all &mdash; it is then always ready.</div></div>
+                <div class="member"><div class="sig"><span class="name">.Ready</span> <span class="ret">bool</span></div><div class="desc">You can use the skill now: it is off cooldown <b>and</b> the game does not refuse it. <code class="inl">false</code> on an empty slot.</div></div>
+                <div class="member"><div class="sig"><span class="name">.Refused</span> <span class="ret">bool</span></div><div class="desc">The game does not let you use the skill now, for a reason other than its cooldown: not enough mana, Glory missing, a charge-up not done, or the wrong weapon. The game does not say which one.</div></div>
+                <div class="member"><div class="sig"><span class="name">.OffCooldown</span> <span class="ret">bool</span></div><div class="desc">The cooldown allows the skill; nothing else is checked. <code class="inl">false</code> on an empty slot.</div></div>
+                <div class="member"><div class="sig"><span class="name">.Glory</span> <span class="ret">number</span></div><div class="desc">The skill's Glory in percent, <b>0</b> to <b>100</b> &mdash; a whole number, and 100 means really full. <b>0</b> on a skill that uses no Glory. Only Glory: combo meters and charge-ups are not in it.</div></div>
+                <div class="member"><div class="sig"><span class="name">.HasCooldown</span> <span class="ret">bool</span></div><div class="desc"><code class="inl">false</code> when the skill has no cooldown at all &mdash; it is then always off cooldown.</div></div>
                 <div class="member"><div class="sig"><span class="name">.Cooling</span> <span class="ret">number</span></div><div class="desc">How many uses are cooling down right now.</div></div>
-                <div class="member"><div class="sig"><span class="name">.MaxUses</span> <span class="ret">number</span></div><div class="desc">How many uses the skill has before it must wait: <b>1</b> for most skills, more when a support gem adds uses. <b>0</b> without a cooldown. The skill is ready while <code class="inl">.Cooling</code> is below this.</div></div>
+                <div class="member"><div class="sig"><span class="name">.MaxUses</span> <span class="ret">number</span></div><div class="desc">How many uses the skill has before it must wait: <b>1</b> for most skills, more when a support gem adds uses. <b>0</b> without a cooldown. The skill is off cooldown while <code class="inl">.Cooling</code> is below this.</div></div>
                 <div class="member"><div class="sig"><span class="name">.TimeLeft</span> <span class="ret">number</span></div><div class="desc">Time until the next use comes back; <b>0</b> when nothing is cooling down. A rough guide only &mdash; see the warning below.</div></div>
                 <div class="member"><div class="sig"><span class="name">.Cooldown</span> <span class="ret">number</span></div><div class="desc">The skill's base cooldown in seconds; <b>0</b> without one.</div></div>
-                <div class="member"><div class="sig"><span class="name">.CastCount</span> <span class="ret">number</span></div><div class="desc">How many times you cast it. Goes up by one per cast.</div></div>
+                <div class="member"><div class="sig"><span class="name">.CastCount</span> <span class="ret">number</span></div><div class="desc">How many times you cast it. Goes up by one per cast, at the moment the cast <b>begins</b>.</div></div>
             </div>
 
             <div class="note" style="--c:#ff8a94"><span class="lead">⚠ <code class="inl">.TimeLeft</code> counts cooldown time, not seconds on the clock</span>With normal cooldown recovery the two match. With <b>less</b> recovery &mdash; for example a support gem with 50% less cooldown recovery &mdash; a 12-second cooldown still starts at 12 and counts down at about half speed. With more recovery it counts down faster. <code class="inl">.Ready</code> is always right, so make decisions on <code class="inl">.Ready</code> and use <code class="inl">.TimeLeft</code> only to show a number.</div>
 
-            <div class="note"><span class="lead">Ready means the cooldown, nothing else</span>A skill can read ready while you do not have the mana to cast it. If that matters, check <code class="inl">POEMEMORY.Player.Mana</code> yourself.</div>
+            <div class="note"><span class="lead">Ready means: you can use it now</span>The skill is off cooldown, and the game does not refuse it. So mana, Glory, a charge-up and the weapon count too. A skill without a cooldown is always off cooldown, but the game can still refuse it. A skill can be cooling and refused at the same time. <code class="inl">.Ready</code> can turn true up to about half a second after <code class="inl">.Glory</code> reaches 100. A charge-up that the game keeps as a buff is read with <code class="inl">Player:Charges(id)</code>, not with <code class="inl">.Glory</code>.</div>
+
+            <div class="note"><span class="lead">Two questions, two answers</span>"Can I use it now?" &rarr; <code class="inl">.Ready</code>. "Did the cooldown start?" &rarr; <code class="inl">.OffCooldown</code>. A refused skill is also not ready, so <code class="inl">not .Ready</code> does not mean that a cast began.</div>
+
+            <div class="note" style="--c:#c792ea"><span class="lead">New members</span><code class="inl">.Refused</code>, <code class="inl">.OffCooldown</code> and <code class="inl">.Glory</code> need a current overlay version. On an older version, a script that uses them stops with an error.</div>
 
             <div class="note" style="--c:#ff8a94"><span class="lead">⚠ Read skills every tick</span>The overlay only reads your skill bar while a script asks for it, and stops about 5 seconds after the last ask. A script that checks skills only every 10 seconds gets <code class="inl">nil</code> every single time. Reading is cheap: read every tick, and throttle what you <b>do</b>, not what you read.</div>
 
@@ -438,7 +448,7 @@ end</pre>
             <div class="note"><span class="lead">Using a skill</span>Press its key with <code class="inl">Input.Press(key)</code>. The mouse slots need a click instead: slot 1 <code class="inl">Mouse.Click("left")</code>, slot 2 <code class="inl">Mouse.Click("middle")</code>, slot 3 <code class="inl">Mouse.Click("right")</code> &mdash; each clicks where your cursor is. Both need input switched on (see <a href="#input" style="color:var(--accent-2)">Input &amp; Mouse</a>).</div>
 
             <h3>Seeing your bar</h3>
-            <p style="color:var(--faint);font-size:0.9rem;margin:0 2px 8px">Easiest way: open the dashboard's <b>SCRIPTING</b> tab and press <b>show character current values</b> &mdash; the popup lists every slot with its key, its skill id and whether it is ready. Or print it:</p>
+            <p style="color:var(--faint);font-size:0.9rem;margin:0 2px 8px">Easiest way: open the dashboard's <b>SCRIPTING</b> tab and press <b>show character current values</b> &mdash; the popup lists every slot with its key, its skill id, whether it is ready, cooling or refused, and its Glory. Or print it:</p>
 <pre class="lua">-- print the whole skill bar, once per second
 local last = 0
 function tick()
@@ -448,7 +458,8 @@ function tick()
     if s.Empty then
       log("[" .. s.Slot .. "] " .. s.Key .. "  (empty)")
     else
-      log("[" .. s.Slot .. "] " .. s.Key .. "  " .. s.Id .. "  " .. (s.Ready and "ready" or "cooling"))
+      local state = s.Ready and "ready" or s.OffCooldown and "refused" or "cooling"
+      log("[" .. s.Slot .. "] " .. s.Key .. "  " .. s.Id .. "  " .. state)
     end
   end
   log("----")
@@ -457,11 +468,16 @@ end</pre>
 if POEMEMORY.Player:SkillReady(6) then notify("slot 6 is ready", "f2c94c") end
 
 local r = POEMEMORY.Player:SkillByKey("R")
-if r and not r.Ready then log("R is cooling down") end
+if r and not r.OffCooldown then log("R is cooling down") end
+if r and r.Refused then log("the game refuses R right now - mana, Glory, a charge-up or the weapon") end
 
 -- a skill with two uses: how many are left?
 local t = POEMEMORY.Player:SkillByKey("T")
-if t and t.MaxUses &gt; 1 then log("T: " .. (t.MaxUses - t.Cooling) .. " of " .. t.MaxUses .. " uses left") end</pre>
+if t and t.MaxUses &gt; 1 then log("T: " .. (t.MaxUses - t.Cooling) .. " of " .. t.MaxUses .. " uses left") end
+
+-- a Glory skill: how full is it?
+local q = POEMEMORY.Player:SkillByKey("Q")
+if q and q.Glory &gt; 0 then log("Q: Glory " .. q.Glory .. "%") end</pre>
         </section>
 
         <!-- AREA -->
@@ -511,6 +527,24 @@ for _, m in ipairs(POEMEMORY.World.Monsters:Within(45)) do
 end</pre>
         </section>
 
+        <!-- FRIENDS -->
+        <section class="card" id="friends" style="--c: #6fcf97">
+            <h2><span class="dot"></span>POEMEMORY.World.Friends</h2>
+            <p class="sub">the friendly units near you &mdash; minions, clones, totems and other allies</p>
+            <p>The same functions as <a href="#monsters" style="color:var(--accent-2)">World.Monsters</a>, and the same <a href="#handle" style="color:var(--accent-2)">handle</a>, over a different list: <code class="inl">:Count</code>, <code class="inl">:CountWithin</code>, <code class="inl">:CountMatching</code>, <code class="inl">:Nearest</code>, <code class="inl">:NearestDistance</code>, <code class="inl">:Within</code>, <code class="inl">:Matching</code>. Distances are in grid units. Works on both games.</p>
+<pre class="lua">-- how many of my Shades are near me?
+local near = POEMEMORY.World.Friends:CountMatching("ShadowFourClone", 60)
+
+-- how far away is each of them?
+for _, s in ipairs(POEMEMORY.World.Friends:Matching("ShadowFourClone", 1000)) do
+  log(math.floor(s.Distance) .. " away")
+end</pre>
+            <div class="note"><span class="lead">Three things to know</span>
+                The list also holds the units of your <b>party members</b> &mdash; there is no way to tell whose unit it is.
+                A unit that is <b>too far away</b> leaves the list, so "not in the list" means "far away or gone".
+                Some units have <b>no life</b> value; <code class="inl">.Life.Max</code> is then 0. Dead units are not in the list. You and other players are not in it either.</div>
+        </section>
+
         <!-- HANDLE -->
         <section class="card" id="handle" style="--c: #ffb26b">
             <h2><span class="dot"></span>The monster handle</h2>
@@ -526,15 +560,73 @@ end</pre>
                 <div class="member"><div class="sig"><span class="name">.Life.Current</span> &nbsp; <span class="name">.Life.Max</span> &nbsp; <span class="name">.Life.Pct</span> <span class="ret">number</span></div><div class="desc">The monster's HP (percent 0–100).</div></div>
                 <div class="member"><div class="sig"><span class="name">.IsAlive</span> <span class="ret">bool</span></div><div class="desc">Alive (positive HP).</div></div>
                 <div class="member"><div class="sig"><span class="name">.IsUnique</span> <span class="ret">bool</span> &nbsp; <span class="name">.UniqueName</span> <span class="ret">string | nil</span></div><div class="desc">Whether it's a unique monster, and its name if so.</div></div>
-                <div class="member"><div class="sig"><span class="name">.IsFriendly</span> <span class="ret">bool</span></div><div class="desc">Your minions / allies (already excluded from the <code class="inl">Monsters</code> queries, but exposed here too).</div></div>
+                <div class="member"><div class="sig"><span class="name">.IsFriendly</span> <span class="ret">bool</span></div><div class="desc">Your minions / allies. Always <code class="inl">true</code> for a unit from <code class="inl">World.Friends</code>, never for one from <code class="inl">World.Monsters</code>.</div></div>
                 <div class="member"><div class="sig"><span class="name">:HasMod</span><span class="args">(text)</span> <span class="ret">bool</span></div><div class="desc"><code class="inl">true</code> if any of the monster's mod ids contains <b>text</b> (case-insensitive).</div></div>
                 <div class="member"><div class="sig"><span class="name">.Mods</span> <span class="ret">list of strings</span></div><div class="desc">All the monster's mod ids (rares/uniques). Advanced.</div></div>
+                <div class="member"><div class="sig"><span class="name">:HasBuff</span><span class="args">(id)</span> &nbsp; <span class="name">:Charges</span><span class="args">(id)</span> &nbsp; <span class="name">:Buff</span><span class="args">(id)</span> &nbsp; <span class="name">:Buffs</span><span class="args">()</span></div><div class="desc">The buffs and debuffs on this monster. Full list in <a href="#monsterbuffs" style="color:var(--accent-2)">Monster buffs</a>.</div></div>
                 <div class="member"><div class="sig"><span class="name">:Mark</span><span class="args">(color [, width, height, stroke])</span></div><div class="desc">Draw a hollow box on the monster's on-screen position, in <b>color</b> (<code class="inl">"ffcc00"</code>). It stays glued to the monster while you keep calling it. Size defaults to 70&times;70 with a 3px edge.</div></div>
             </div>
 <pre class="lua">local m = POEMEMORY.World.Monsters:Nearest()
 if m and m.Rarity == "Rare" and m.Distance &lt; 25 then
   m:Mark("ff9030")                       -- highlight it
   log(m.Metadata .. "  " .. math.floor(m.Life.Pct) .. "%")
+end</pre>
+        </section>
+
+        <!-- MONSTER BUFFS -->
+        <section class="card" id="monsterbuffs" style="--c: #5ed3f3">
+            <h2><span class="dot"></span>Monster buffs</h2>
+            <p class="sub">what is on an enemy right now — marks, curses, ailments, and its own buffs</p>
+            <p>The same ids and the same <a href="#buffs" style="color:var(--accent-2)">buff handle</a> as on your own character, but called on a <a href="#handle" style="color:var(--accent-2)">monster handle</a>. Buffs and debuffs are in one list.</p>
+            <div class="members">
+                <div class="member"><div class="sig"><span class="name">:HasBuff</span><span class="args">(id)</span> <span class="ret">bool</span></div><div class="desc"><code class="inl">true</code> while that buff or debuff is on this monster. Use the whole id; capitals do not matter.</div></div>
+                <div class="member"><div class="sig"><span class="name">:Charges</span><span class="args">(id)</span> <span class="ret">number</span></div><div class="desc">Its stack count. <b>0</b> when it isn't there.</div></div>
+                <div class="member"><div class="sig"><span class="name">:Buff</span><span class="args">(id)</span> <span class="ret">buff | nil</span></div><div class="desc">The whole thing as a <a href="#buffs" style="color:var(--accent-2)">buff handle</a>, or <code class="inl">nil</code> when it isn't there.</div></div>
+                <div class="member"><div class="sig"><span class="name">:Buffs</span><span class="args">()</span> <span class="ret">list of buffs</span></div><div class="desc">Everything on this monster right now — loop it with <code class="inl">ipairs</code>.</div></div>
+            </div>
+            <div class="note"><span class="lead">Mine, or a party member's?</span>On <b>PoE2</b> a debuff you applied has <code class="inl">.SourceEntityId</code> equal to <code class="inl">POEMEMORY.Player.Id</code>. On <b>PoE1</b> <code class="inl">.SourceEntityId</code> reads 0, so there you cannot tell.</div>
+            <div class="note" style="--c:#ff8a94"><span class="lead">⚠ The timer on a monster stands still</span>On a monster <code class="inl">.TimeLeft</code> does not count down: it keeps the full time until the debuff is gone. So there is no <code class="inl">:BuffTimeLeft</code> here. Ask <code class="inl">:HasBuff(...)</code> to know whether it is still there, and for a countdown start your own clock with <code class="inl">now()</code> — last script below.</div>
+            <div class="note"><span class="lead">Ask on every tick</span>Monster buffs are only read while a script asks for them. So the first tick or two read <code class="inl">false</code> / <code class="inl">nil</code> / an empty list, and so does a script that asks only every 10 seconds. Ask every tick and slow down the action instead.</div>
+            <h3>Finding the id you want</h3>
+            <p style="color:var(--faint);font-size:0.9rem;margin:0 2px 8px">Use your skill on a monster close to you and read the log.</p>
+<pre class="lua">-- print everything on the nearest monster, once per second
+local last = 0
+
+function tick()
+  if now() - last &lt; 1000 then return end
+  last = now()
+  local m = POEMEMORY.World.Monsters:Nearest()
+  if not m then return end
+  log(m.Rarity .. "  " .. m.Metadata)
+  for _, b in ipairs(m:Buffs()) do
+    local mine = b.SourceEntityId == POEMEMORY.Player.Id and "  (from me)" or ""
+    log("  " .. b.Id .. "  x" .. b.Charges .. mine)
+  end
+end</pre>
+<pre class="lua">-- a cyan box on every enemy you made "Deathtouched" (Bloodstalker, PoE2)
+local DEBUFF    = "bloodstalker_deathtouched"  -- the id to look for
+local COLOR     = "00ffff"                     -- cyan
+local ONLY_MINE = true                         -- true: only debuffs you applied (PoE2). On PoE1 set it to false
+
+function tick()
+  local me = POEMEMORY.Player.Id
+  for _, m in ipairs(POEMEMORY.World.Monsters:Within(300)) do
+    local b = m:Buff(DEBUFF)
+    if b and (not ONLY_MINE or b.SourceEntityId == me) then
+      m:Mark(COLOR, 90, 90, 4)
+    end
+  end
+end</pre>
+<pre class="lua">-- a countdown of your own: how long has the nearest monster carried it?
+local LASTS = 8.0                 -- seconds, from the skill's text in game
+local id, since = nil, 0
+
+function tick()
+  local m = POEMEMORY.World.Monsters:Nearest()
+  if not m or not m:HasBuff("bloodstalker_deathtouched") then id = nil; return end
+  if m.Id ~= id then id, since = m.Id, now() end        -- it just appeared: start the clock
+  local left = LASTS - (now() - since) / 1000
+  if left &gt; 0 and left &lt; 2 then notify("debuff ends soon", "ffb26b") end
 end</pre>
         </section>
 
@@ -645,6 +737,7 @@ end</pre>
                 <div class="member"><div class="sig"><span class="name">Permanent buffs report infinity</span></div><div class="desc"><code class="inl">:BuffTimeLeft</code> returns <code class="inl">math.huge</code> for auras and reservations. Use <code class="inl">.IsPermanent</code> rather than comparing numbers, or your "expiring soon" test will never fire.</div></div>
                 <div class="member"><div class="sig"><span class="name">An endless total does not mean an endless buff</span></div><div class="desc">Frenzy and endurance charges report <code class="inl">.TotalTime</code> as infinity while still counting down for real. Judge permanence from <code class="inl">.TimeLeft</code> or <code class="inl">.IsPermanent</code> — never from the total, or expiring charges will look permanent and sit at 100%.</div></div>
                 <div class="member"><div class="sig"><span class="name">A flask's max and cost are <i>base</i> values</span></div><div class="desc">Only <code class="inl">.Charges</code> knows about your flask's own mods. <code class="inl">.BaseMax</code> and <code class="inl">.BaseUseCost</code> come from shared base-type data, so <code class="inl">.Pct</code> can exceed 100 and <code class="inl">.CanUse</code> can say "no" on a flask that is actually ready. Both err on the safe side, never the risky one.</div></div>
+                <div class="member"><div class="sig"><span class="name">A monster's debuff timer stands still</span></div><div class="desc"><code class="inl">.TimeLeft</code> counts down on your own buffs only. On a monster it keeps the full time, so test with <code class="inl">m:HasBuff(id)</code> and use <code class="inl">now()</code> for a countdown.</div></div>
                 <div class="member"><div class="sig"><span class="name">A skill's time left is cooldown time</span></div><div class="desc">With less (or more) cooldown recovery, <code class="inl">.TimeLeft</code> counts down slower (or faster) than the clock. Decide on <code class="inl">.Ready</code>, never on <code class="inl">.TimeLeft</code>.</div></div>
                 <div class="member"><div class="sig"><span class="name">Skills: read every tick</span></div><div class="desc">The skill bar is only read while scripts ask for it. Check skills every tick and throttle the action; a script that reads them every 10 seconds always gets <code class="inl">nil</code>.</div></div>
                 <div class="member"><div class="sig"><span class="name">A skill id is not the name on screen</span></div><div class="desc"><code class="inl">.Id</code> is the game's internal id (<code class="inl">ShearingBolts</code> is Ice-Tipped Arrows). Pick a skill by its slot or its key; read the id from the popup if you need it.</div></div>

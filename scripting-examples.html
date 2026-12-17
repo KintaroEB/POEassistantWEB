@@ -412,6 +412,103 @@ end</pre></div>
             <p class="ex-tune" style="margin-top:9px"><b>What you should see:</b> a charge reads <code class="inl">entries=1</code> with a rising <code class="inl">charges</code> number. <code class="inl">life_leech</code> does the opposite — many entries, each <code class="inl">charges=1</code>. On a real PoE1 character it showed up as <b>15 entries at once</b>.</p>
         </div>
 
+        <!-- ================= MINIONS & ALLIES ================= -->
+        <div class="cat" style="--cc: #6fcf97"><span class="dot"></span>Minions &amp; allies</div>
+        <p class="cat-sub">no setup — where your minions, clones and totems are, and how far away</p>
+
+        <div class="ex" style="--ec: #6fcf97">
+            <div class="ex-head"><span class="ex-title">What is my unit called?</span><span class="ex-tag safe">no setup</span></div>
+            <p class="ex-desc"><b>Start here.</b> Prints every ally near you with its distance, once a second. Summon your unit, read the log, then copy a part of its name into the script below.</p>
+            <p class="ex-tune"><b>Tune:</b> nothing. Turn it off once you have the name.</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Prints every ally near you with its distance, once per second. Use it to find the name of your unit.
+local last = 0
+
+function tick()
+  if now() - last &lt; 1000 then return end
+  last = now()
+  for _, u in ipairs(POEMEMORY.World.Friends:Within(1000)) do
+    log(math.floor(u.Distance) .. " away  " .. u.Metadata)
+  end
+end</pre></div>
+        </div>
+
+        <div class="ex" style="--ec: #6fcf97">
+            <div class="ex-head"><span class="ex-title">Is my Shade still near me?</span><span class="ex-tag safe">no setup</span></div>
+            <p class="ex-desc">Draws a green box on each Shade that is near and a red box on each one that is too far away. It warns you when none is near, and writes the distances to the log.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">NAME</code> (a part of the unit's name &mdash; any minion, clone or totem works), <code class="inl">RANGE</code> (grid units).</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Shades: a box on each of them, its distance in the log, and a warning when none is near you.
+-- Green box = near, red box = too far away.
+
+local NAME  = "ShadowFourClone"   -- a part of the unit's name in the game data
+local RANGE = 60                  -- "near" means this close (grid units)
+local last  = 0
+
+function tick()
+  if not POEMEMORY.Area.IsMap then return end
+
+  local friends = POEMEMORY.World.Friends            -- your minions, clones and other allies
+  local shades  = friends:Matching(NAME, 1000)       -- every Shade the game knows right now
+
+  for _, s in ipairs(shades) do
+    if s.Distance &lt;= RANGE then s:Mark("#6FCF97") else s:Mark("#FF5E6C") end
+  end
+
+  if friends:CountMatching(NAME, RANGE) == 0 then
+    notify("no Shade near you", "#FF5E6C")
+  end
+
+  if now() - last &gt;= 1000 then                       -- once per second: write the distances to the log
+    last = now()
+    for i, s in ipairs(shades) do
+      log("Shade " .. i .. ": " .. math.floor(s.Distance) .. " away")
+    end
+  end
+end</pre></div>
+            <p class="ex-tune" style="margin-top:9px"><b>In a party</b> the Shades of other players count too &mdash; a script cannot see whose unit it is.</p>
+        </div>
+
+        <!-- ================= DEBUFFS ON ENEMIES ================= -->
+        <div class="cat" style="--cc: #35d6ff"><span class="dot"></span>Debuffs on enemies</div>
+        <p class="cat-sub">no setup — read what is on a monster: marks, curses, ailments</p>
+
+        <div class="ex" style="--ec: #35d6ff">
+            <div class="ex-head"><span class="ex-title">What is on that monster?</span><span class="ex-tag safe">no setup</span></div>
+            <p class="ex-desc"><b>Start here.</b> Prints every buff and debuff on the nearest monster, once a second. Use your skill on it, read the log, then copy the id into the script below.</p>
+            <p class="ex-tune"><b>Tune:</b> nothing. Turn it off once you have the id you wanted. On PoE2, "(from me)" shows the ones you applied.</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">local last = 0
+
+function tick()
+  if now() - last &lt; 1000 then return end
+  last = now()
+  local m = POEMEMORY.World.Monsters:Nearest()
+  if not m then return end
+  log(m.Rarity .. "  " .. m.Metadata)
+  for _, b in ipairs(m:Buffs()) do
+    local mine = b.SourceEntityId == POEMEMORY.Player.Id and "  (from me)" or ""
+    log("  " .. b.Id .. "  x" .. b.Charges .. mine)
+  end
+end</pre></div>
+        </div>
+
+        <div class="ex" style="--ec: #35d6ff">
+            <div class="ex-head"><span class="ex-title">Box every enemy with your debuff</span><span class="ex-tag safe">no setup</span></div>
+            <p class="ex-desc">Draws a cyan box on each enemy that carries one debuff of yours. As written it shows the enemies that <b>Bloodstalker</b> made "Deathtouched" (PoE2); the box goes away when the debuff ends.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">DEBUFF</code> (any id from the script above), <code class="inl">COLOR</code>, <code class="inl">ONLY_MINE</code> (set it to <code class="inl">false</code> on PoE1, or to see a party member's debuffs too).</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">local DEBUFF    = "bloodstalker_deathtouched"  -- the id to look for
+local COLOR     = "00ffff"                     -- cyan
+local ONLY_MINE = true                         -- true: only debuffs you applied (PoE2). On PoE1 set it to false
+
+function tick()
+  local me = POEMEMORY.Player.Id
+  for _, m in ipairs(POEMEMORY.World.Monsters:Within(300)) do
+    local b = m:Buff(DEBUFF)
+    if b and (not ONLY_MINE or b.SourceEntityId == me) then
+      m:Mark(COLOR, 90, 90, 4)
+    end
+  end
+end</pre></div>
+        </div>
+
         <!-- ================= FLASKS ================= -->
         <div class="cat" style="--cc: #7ee787"><span class="dot"></span>Flasks &amp; charms</div>
         <p class="cat-sub">no setup — read your belt slot by slot. Slot 1 is the leftmost cell, the key you press.</p>
@@ -479,16 +576,16 @@ end</pre></div>
 
         <!-- ================= SKILLS ================= -->
         <div class="cat" style="--cc: #f2c94c"><span class="dot"></span>Skills &mdash; PoE2</div>
-        <p class="cat-sub">no setup — read your skill bar slot by slot: which skill, and whether it is off cooldown. <a href="skill-scripts.html" style="color:var(--accent-2)">More skill scripts, basic to targeting →</a></p>
+        <p class="cat-sub">no setup — read your skill bar slot by slot: which skill, whether you can use it now, and its Glory. <a href="skill-scripts.html" style="color:var(--accent-2)">More skill scripts, basic to targeting →</a></p>
 
         <div class="note">
             <span class="lead">Slots go in screen order</span>
-            Slots 1&ndash;3 are the mouse buttons (left, middle, right), then the keyboard row: with the default keys 4 = Q, 5 = E, 6 = R, 7 = T, 8 = F. <b>Ready</b> means off cooldown &mdash; mana is not checked. PoE2 only.
+            Slots 1&ndash;3 are the mouse buttons (left, middle, right), then the keyboard row: with the default keys 4 = Q, 5 = E, 6 = R, 7 = T, 8 = F. <b>Ready</b> means you can use the skill now: it is off cooldown, and the game does not refuse it &mdash; for too little mana, missing Glory, a charge-up that is not done, or the wrong weapon. PoE2 only.
         </div>
 
         <div class="ex" style="--ec: #f2c94c">
             <div class="ex-head"><span class="ex-title">What is on my skill bar?</span><span class="ex-tag safe">no setup</span></div>
-            <p class="ex-desc">Print every slot with its key, its skill and whether it is ready. Run it once, read the log, then use the slot numbers or keys you saw in your real script.</p>
+            <p class="ex-desc">Print every slot with its key, its skill, and whether it is ready, refused or cooling. Run it once, read the log, then use the slot numbers or keys you saw in your real script.</p>
             <p class="ex-tune"><b>Faster way:</b> the SCRIPTING tab's <b>show character current values</b> button lists the same thing in a popup, no script needed.</p>
             <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">local last = 0
 
@@ -499,17 +596,18 @@ function tick()
     if s.Empty then
       log("[" .. s.Slot .. "] " .. s.Key .. "  (empty)")
     else
-      log("[" .. s.Slot .. "] " .. s.Key .. "  " .. s.Id .. "  " .. (s.Ready and "ready" or "cooling"))
+      local state = s.Ready and "ready" or s.OffCooldown and "refused" or "cooling"
+      log("[" .. s.Slot .. "] " .. s.Key .. "  " .. s.Id .. "  " .. state)
     end
   end
   log("----")
 end</pre></div>
-            <p class="ex-tune" style="margin-top:9px"><b>What you should see:</b> one line per slot. Mouse slots show no key. The name is the game's internal skill id, not the name on screen &mdash; Ice-Tipped Arrows shows as <code class="inl">ShearingBolts</code>.</p>
+            <p class="ex-tune" style="margin-top:9px"><b>What you should see:</b> one line per slot. Mouse slots show no key. The name is the game's internal skill id, not the name on screen &mdash; Ice-Tipped Arrows shows as <code class="inl">ShearingBolts</code>. "refused" means the cooldown is over, but the game does not let you use the skill right now.</p>
         </div>
 
         <div class="ex" style="--ec: #f2c94c">
             <div class="ex-head"><span class="ex-title">Skill ready alert</span><span class="ex-tag safe">no setup</span></div>
-            <p class="ex-desc">A toast the moment a skill comes off cooldown &mdash; once per cooldown, not every tick.</p>
+            <p class="ex-desc">A toast the moment you can use a skill again &mdash; once per change, not every tick.</p>
             <p class="ex-tune"><b>Tune:</b> <code class="inl">KEY</code> (the key the slot shows). For a mouse slot use <code class="inl">POEMEMORY.Player:Skill(1)</code> to <code class="inl">:Skill(3)</code> instead.</p>
             <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">local KEY = "R"
 local was = nil      -- ready state on the last tick
@@ -522,7 +620,27 @@ function tick()
   end
   was = s.Ready
 end</pre></div>
-            <p class="ex-tune" style="margin-top:9px"><b>Why it remembers the last state:</b> a skill stays ready for many ticks in a row. Comparing with the last tick fires the toast only on the change from cooling to ready.</p>
+            <p class="ex-tune" style="margin-top:9px"><b>Why it remembers the last state:</b> a skill stays ready for many ticks in a row. Comparing with the last tick fires the toast only on the change from not ready to ready.</p>
+            <p class="ex-tune"><b>Ready is more than the cooldown.</b> The toast also comes when mana, Glory or the right weapon is back. For the cooldown alone, use <code class="inl">.OffCooldown</code> in both places of the script instead of <code class="inl">.Ready</code>.</p>
+        </div>
+
+        <div class="ex" style="--ec: #f2c94c">
+            <div class="ex-head"><span class="ex-title">Glory full alert</span><span class="ex-tag safe">no setup</span></div>
+            <p class="ex-desc">A toast the moment the Glory of a skill is full. It only reads; it presses no key.</p>
+            <p class="ex-tune"><b>Tune:</b> <code class="inl">KEY</code> (the key of your Glory skill). For a mouse slot use <code class="inl">POEMEMORY.Player:Skill(1)</code> to <code class="inl">:Skill(3)</code> instead.</p>
+            <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Toast when a Glory skill is full. Reads only, presses no key.
+local KEY = "Q"      -- the key of your Glory skill
+local was = nil      -- Glory on the last tick
+
+function tick()
+  local s = POEMEMORY.Player:SkillByKey(KEY)
+  if s == nil then was = nil return end
+  if was ~= nil and was &lt; 100 and s.Glory &gt;= 100 then
+    notify(s.Id .. ": Glory full", "f2c94c")
+  end
+  was = s.Glory
+end</pre></div>
+            <p class="ex-tune" style="margin-top:9px"><b>Good to know:</b> <code class="inl">.Glory</code> goes from 0 to 100. The skill itself can turn ready up to about half a second after its Glory is full. This needs a current overlay version.</p>
         </div>
 
         <!-- ================= AUTOMATION ================= -->
@@ -651,7 +769,7 @@ end</pre></div>
 
         <div class="ex" style="--ec: var(--danger)">
             <div class="ex-head"><span class="ex-title">Cast a skill when it is ready &mdash; PoE2</span><span class="ex-tag input">needs input</span></div>
-            <p class="ex-desc">Press a cooldown skill's key whenever it is off cooldown and monsters are close. It asks the game whether the skill is ready, so it never presses into a cooldown.</p>
+            <p class="ex-desc">Press a skill's key whenever you can use it and monsters are close. It asks the game whether the skill is ready, so it never presses into a cooldown or without mana.</p>
             <p class="ex-tune"><b>Tune:</b> <code class="inl">KEY</code> (the key the slot shows, and the key that gets pressed), <code class="inl">RANGE</code> (grid units), <code class="inl">GAP</code>.</p>
             <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">local KEY   = "R"     -- the key the slot shows, and the key we press
 local RANGE = 40      -- only with monsters this close (grid units)
@@ -667,16 +785,17 @@ function tick()
   last = now()
   Input.Press(KEY)
 end</pre></div>
-            <p class="ex-tune" style="margin-top:9px"><b>Mana is not checked.</b> Ready only means off cooldown. If the skill is expensive, add a line such as <code class="inl">if POEMEMORY.Player.Mana.Pct &lt; 20 then return end</code>.</p>
+            <p class="ex-tune" style="margin-top:9px"><b>Ready includes mana.</b> The script does not press while the game refuses the skill.</p>
         </div>
 
         <div class="ex" style="--ec: var(--danger)">
             <div class="ex-head"><span class="ex-title">Right mouse priority &mdash; PoE2</span><span class="ex-tag input">needs input</span></div>
-            <p class="ex-desc">Hold the right mouse button. The game uses your right mouse skill as long as it has a use left. When it has none, the script presses a second skill's key for you &mdash; until the first one is back.</p>
+            <p class="ex-desc">Hold the right mouse button. The game uses your right mouse skill as long as it has a use left. When it has none &mdash; or when the game refuses it, for example without mana &mdash; the script presses a second skill's key for you, until the first one is back.</p>
             <p class="ex-tune"><b>Tune:</b> <code class="inl">MAIN_SLOT</code> (the mouse slot you hold: 1 left, 2 middle, 3 right), <code class="inl">FALLBACK</code> (the key of the second skill). For another button, also change the name in <code class="inl">Mouse.IsDown("right")</code>.</p>
             <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Right mouse priority.
 -- Hold the right mouse button: the game uses the right mouse skill by itself.
--- While that skill has no use left (cooldown), this script presses the fallback key instead.
+-- While that skill cannot be used - on cooldown, or the game refuses it, for example without mana -
+-- this script presses the fallback key instead.
 -- Needs "input enabled" in the SCRIPTING tab.
 
 local MAIN_SLOT = 3      -- skill bar slot of the right mouse button (1 = left, 2 = middle, 3 = right)
@@ -689,7 +808,7 @@ function tick()
   if main == nil or main.Empty or main.Ready then return end
 
   local fallback = player:SkillByKey(FALLBACK)
-  if fallback ~= nil and not fallback.Ready then return end   -- the fallback is on cooldown too
+  if fallback ~= nil and not fallback.Ready then return end   -- the fallback cannot be used either
 
   Input.Press(FALLBACK)
 end</pre></div>
@@ -698,7 +817,7 @@ end</pre></div>
 
         <div class="ex" style="--ec: var(--danger)">
             <div class="ex-head"><span class="ex-title">Smart dodge key &mdash; PoE2</span><span class="ex-tag input">needs input</span></div>
-            <p class="ex-desc">Press SPACE. While the skill on E is ready, the script takes that press and uses E for you. While E is on cooldown, SPACE is the dodge roll as always. Nothing changes in the game options.</p>
+            <p class="ex-desc">Press SPACE. While the skill on E is ready, the script takes that press and uses E for you. While E is not ready, SPACE is the dodge roll as always. Nothing changes in the game options.</p>
             <p class="ex-tune"><b>Tune:</b> <code class="inl">TRIGGER</code> (the key you press), <code class="inl">SKILL</code> (the key of the skill that goes first). Use a tick interval of 16 or 32 ms.</p>
             <div class="codewrap"><button class="copy" type="button">copy</button><pre class="lua">-- Smart dodge key - PoE2. Nothing to change in the game options.
 -- While the skill on E is ready, SPACE belongs to this script: the game does not get it, and the script
@@ -729,7 +848,8 @@ function tick()
     end
   end
 end</pre></div>
-            <p class="ex-tune" style="margin-top:9px"><b>Two things to know.</b> Ready does not check mana: with the skill ready but no mana, the press does nothing. And in a map, a SPACE typed in the chat becomes the skill key while the skill is ready &mdash; a script cannot see the chat.</p>
+            <p class="ex-tune" style="margin-top:9px"><b>One thing to know.</b> In a map, a SPACE typed in the chat becomes the skill key while the skill is ready &mdash; a script cannot see the chat.</p>
+            <p class="ex-tune"><b>Bigger version:</b> two skills, and always a dodge roll near a unique enemy &mdash; see the <a href="skill-scripts.html#full-set" style="color:var(--accent-2)">full set</a>.</p>
         </div>
 
         <div class="ex" style="--ec: var(--danger)">
@@ -761,6 +881,7 @@ function tick()
   end
 end</pre></div>
             <p class="ex-tune" style="margin-top:9px"><b>Maps only.</b> In a town or hideout it does nothing. A script cannot see an open window: a long left hold on a window in a map holds the key down too.</p>
+            <p class="ex-tune"><b>Bigger version:</b> near a unique enemy, a second skill and the left click take turns &mdash; see the <a href="skill-scripts.html#full-set" style="color:var(--accent-2)">full set</a>.</p>
         </div>
 
         <div class="ex" style="--ec: var(--danger)">

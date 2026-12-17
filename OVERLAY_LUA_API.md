@@ -91,7 +91,8 @@ log (the last 200 lines) as plain text — ask the user to paste it when you nee
 The SCRIPTING view has a **show character current values** button. It opens a one-shot
 snapshot of the live character: name, level, area, the four pools, every buff with its id
 and stack count, the whole flask belt with names and charges, and — on PoE2 — the skill bar
-slot by slot, with each skill's id and whether it is ready.
+slot by slot, with each skill's id, whether it is ready, cooling or refused, and its Glory
+(for example "Glory 43%").
 
 **Tell users to open that first.** Buff ids, belt slots and skill slots are per-character,
 and guessing them is the single most common reason a script silently does nothing.
@@ -135,6 +136,7 @@ is how the throttle above works and how you remember things across ticks.
 |---|---|---|
 | `.Name` | string | character name |
 | `.Level` | number | character level |
+| `.Id` | number | your character's id in this zone; compare with a buff's `.SourceEntityId` |
 | `.Xp` | number | total experience |
 | `.X`, `.Y` | number | your position in grid units |
 | `.IsAlive` | bool | life above zero |
@@ -196,7 +198,7 @@ case-insensitive.
 | `.PercentTimeLeft` | number | 0–100 |
 | `.IsPermanent` | bool | never expires on its own |
 | `.HasKnownDuration` | bool | whether `.PercentTimeLeft` means anything |
-| `.SourceEntityId` | number | who applied it — PoE2 only |
+| `.SourceEntityId` | number | who applied it, equal to `Player.Id` when it was you — PoE2 only, 0 on PoE1 |
 | `.FlaskSlot` | number | which flask slot a flask buff came from — PoE2 only, 0 on PoE1 |
 | `.Effectiveness` | number | real percentage — PoE2 only |
 
@@ -222,6 +224,8 @@ percentage is meaningful at all — it is false for permanent buffs *and* for ch
 
 **Presence test:** membership in the list, via `:HasBuff`. Not `TimeLeft > 0` — a buff can
 read a slightly negative `TimeLeft` while still being listed.
+
+Buffs and debuffs on an **enemy** are in section 8, on the monster handle.
 
 ---
 
@@ -292,7 +296,8 @@ game's language setting.
 
 ## 6. Skills — PoE2 only
 
-Which skill sits in which slot of the skill bar, and whether it is off cooldown. On PoE1
+Which skill sits in which slot of the skill bar, whether it can be used now — off cooldown,
+and not refused by the game — and how full its Glory is. On PoE1
 these calls find no skill bar: `:Skill()` returns nil, `:SkillReady()` returns false and
 `.SkillCount` is 0.
 
@@ -304,7 +309,7 @@ button. The keyboard row follows, left to right; with the default keys 4 = Q, 5 
 
 | Call | Returns | Meaning |
 |---|---|---|
-| `:SkillReady(slot)` | bool | the skill in that slot is off cooldown; false for an empty or missing slot |
+| `:SkillReady(slot)` | bool | the skill in that slot can be used now (off cooldown and not refused); false for an empty or missing slot |
 | `:Skill(slot)` | handle or nil | the slot; an empty slot is a handle with `.Empty = true`, nil only when the bar has no such slot |
 | `:SkillByKey(key)` | handle or nil | the slot that shows this key, e.g. `"R"` (any case); mouse slots show no key |
 | `.SkillCount` | number | how many slots the bar shows, empty ones included |
@@ -318,17 +323,24 @@ button. The keyboard row follows, left to right; with the default keys 4 = Q, 5 
 | `.Key` | string | the key the slot shows, e.g. `Q`; empty for mouse slots |
 | `.Id` | string | the game's **internal** skill id, not the name on screen (`ShearingBolts` = Ice-Tipped Arrows); empty on an empty slot |
 | `.Empty` | bool | no skill in this slot |
-| `.Ready` | bool | off cooldown; false on an empty slot |
-| `.HasCooldown` | bool | false when the skill has no cooldown at all — then it is always ready |
+| `.Ready` | bool | can be used now: off cooldown **and** not refused; false on an empty slot |
+| `.Refused` | bool | the game does not let the player use the skill now, for a reason other than its cooldown: not enough mana, Glory missing, a charge-up not done, or the wrong weapon. The game does not say which one |
+| `.OffCooldown` | bool | the cooldown allows the skill; nothing else is checked; false on an empty slot |
+| `.Glory` | number | the skill's Glory in percent, 0–100, a whole number (100 = really full); 0 on a skill that uses no Glory |
+| `.HasCooldown` | bool | false when the skill has no cooldown at all — then it is always off cooldown |
 | `.Cooling` | number | uses cooling down right now |
 | `.MaxUses` | number | uses before the skill must wait: 1 for most skills, more with a support gem that adds uses; 0 without a cooldown |
 | `.TimeLeft` | number | time until the next use comes back; 0 when nothing is cooling — **cooldown time**, see below |
 | `.Cooldown` | number | base cooldown in seconds; 0 without one |
-| `.CastCount` | number | how many times it was cast; +1 per cast |
+| `.CastCount` | number | how many times it was cast; +1 per cast, when the cast begins |
 
-The rule: a skill is ready while `.Cooling` is below `.MaxUses`, or when it has no cooldown.
+The rule: a skill is off cooldown (`.OffCooldown`) while `.Cooling` is below `.MaxUses`, or
+when it has no cooldown. It is `.Ready` when it is off cooldown and not `.Refused`.
 
-### Four things that will bite you
+`.Refused`, `.OffCooldown` and `.Glory` need a current overlay. An older version does not have
+them: a script that uses them stops with an error there.
+
+### Five things that will bite you
 
 **`.TimeLeft` counts cooldown time, not seconds on the clock.** With normal cooldown
 recovery the two match. With less recovery (for example a support gem with 50% less
@@ -336,8 +348,19 @@ cooldown recovery) a 12-second cooldown still starts at 12 and counts down at ab
 speed; with more recovery it counts down faster. `.Ready` is always right. **Decide on
 `.Ready`**; use `.TimeLeft` only to show a number.
 
-**Ready means the cooldown, nothing else.** Mana and other costs are not checked. If the
-skill is expensive, check `POEMEMORY.Player.Mana` as well.
+**Ready means "can be used now".** The skill is off cooldown, and the game does not refuse
+it. The game refuses a skill for four reasons: not enough mana, Glory missing, a charge-up not
+done, or the wrong weapon. `.Refused` is true then; it does not say which of the four. So:
+
+- a skill without a cooldown is always `.OffCooldown`, but it can still be refused;
+- a skill can be cooling and refused at the same time;
+- `.Ready` can turn true up to about half a second after `.Glory` reaches 100;
+- `.Glory` is only Glory. Combo meters and charge-ups are not in it. A charge-up that the game
+  keeps as a buff is read with `Player:Charges(id)`.
+
+**Two questions, two members.** "Can I use it now?" → `.Ready`. "Did the cooldown start?" →
+`.OffCooldown`. A refused skill is also not ready, so `not .Ready` does not prove that a cast
+began.
 
 **Read skills every tick.** The overlay reads the skill bar only while a script asks for
 it, and stops about 5 seconds after the last ask. A script that checks skills only every 10
@@ -397,6 +420,17 @@ and corpses are already filtered out. Distances are in grid units.
 | `:Within(range)` | list | handles inside `range` |
 | `:Matching(text, range)` | list | handles whose metadata contains `text` |
 
+### `POEMEMORY.World.Friends`
+
+The friendly units near the player: minions, clones, totems and other allies. The same calls as
+`World.Monsters` and the same handle, over a different list. Both games.
+
+- It also holds the units of **party members**; a script cannot tell whose unit it is.
+- A unit that is too far away leaves the list: "not in the list" means "far away or gone".
+- Some units have no life value (`.Life.Max` is 0). Dead units and players are not in the list.
+- To find a unit's name, print `.Metadata` of everything in `:Within(1000)`, then match a part
+  of it with `:Matching(text, range)` or `:CountMatching(text, range)`.
+
 ### The monster handle
 
 | Member | Type | Meaning |
@@ -409,9 +443,13 @@ and corpses are already filtered out. Distances are in grid units.
 | `.IsAlive` | bool | |
 | `.IsUnique` | bool | |
 | `.UniqueName` | string or nil | resolved name of a unique, when known |
-| `.IsFriendly` | bool | |
+| `.IsFriendly` | bool | always true in `World.Friends`, never in `World.Monsters` |
 | `.Mods` | list of strings | its modifiers |
 | `:HasMod(text)` | bool | any modifier contains `text`, case-insensitive |
+| `:HasBuff(id)` | bool | is this buff or debuff on the monster right now |
+| `:Charges(id)` | number | its stack count; 0 when absent |
+| `:Buff(id)` | handle or nil | full detail, the same buff handle as in section 4 |
+| `:Buffs()` | list | every buff and debuff on the monster |
 | `.ScreenX`, `.ScreenY` | number | overlay-window pixels |
 | `.OnScreen` | bool | whether that projection is on screen |
 | `:Mark(color, w, h, stroke)` | — | draw a hollow box on it |
@@ -421,6 +459,27 @@ and corpses are already filtered out. Distances are in grid units.
 
 Screen coordinates are about one frame old. Good enough for click-to-target, not
 frame-perfect aim. **Always gate on `.OnScreen`.**
+
+### Buffs and debuffs on a monster
+
+`:HasBuff`, `:Charges`, `:Buff` and `:Buffs` on a monster handle work like the calls of the same
+name on `POEMEMORY.Player`: whole id, case-insensitive, buffs and debuffs in one list. Works on
+both games. Three differences:
+
+**1. The timer on a monster stands still.** `.TimeLeft` keeps the full time until the debuff is
+gone; it does not count down. That is why a monster has no `:BuffTimeLeft`. Use `:HasBuff` to know
+whether it is still there. For a countdown, remember `now()` when it appears, per monster `.Id`.
+
+**2. Yours or a party member's.** On PoE2, `m:Buff(id).SourceEntityId == POEMEMORY.Player.Id` means
+the player applied it. On PoE1 `.SourceEntityId` is always 0, so do not make that check there.
+
+**3. Read every tick, throttle the action.** Monster buffs are only read while scripts ask for
+them, so the first tick or two return false / nil / an empty list, and a script that asks only
+every 10 seconds always gets that.
+
+Debuff ids are internal and not what the player sees. Have the user run the discovery script in
+section 11 and use the skill on a monster. One known id: Bloodstalker (PoE2) puts
+`bloodstalker_deathtouched` ("Deathtouched") on enemies.
 
 ---
 
@@ -530,6 +589,28 @@ a script itself holds down (`Input.Down`) counts as held too. `Mouse.IsDown` als
 side buttons `"x1"` and `"x2"`. Typical use: act only while the player holds a button — put
 `if not Mouse.IsDown("right") then return end` near the top of `tick()`.
 
+### Two skills in turns — what the game does
+
+Learned on a live PoE2 client. A script that chains two skills fails without these:
+
+1. `.CastCount` goes up when a cast **begins**, a little after the press (about 50–95 ms).
+2. A press of another skill right after that **cuts the cast off**, though it was counted.
+   Wait about 150 ms after the count moved; then the new press waits for the cast to end.
+3. A skill key that is still down — or went up in the same moment — can also lose its cast to
+   the next press. **Tap** it: `Input.Up` as soon as its cast began, then wait about 150 ms.
+4. After another skill was used, the game forgets a mouse button the player still holds. Press
+   it again in one tick: `if Mouse.Down("left") then Mouse.Up("left"); Mouse.Down("left") end`.
+   The first `Down` only asks if sending is allowed. Never use `Mouse.Click` there: it ends
+   with the button up, and `Mouse.IsDown` turns false while the player still holds it. When
+   the player lets go, send one `Mouse.Up`.
+5. Count a cast the player made before the script took over, or the opening cast doubles.
+6. To see that a cast began, use `.CastCount` or `not .OffCooldown`. Never `not .Ready`: that
+   is also true while the game refuses the skill, for example without mana.
+
+A complete script built on this: "Left click: hold for more" in `skill-scripts.html`. When a
+chain does not work, write one `log` line per turn with the time since the press, and ask the
+user to paste the log.
+
 ### Key names
 
 - single letters `"a"`–`"z"` and digits `"0"`–`"9"`
@@ -576,6 +657,24 @@ function tick()
 end
 ```
 
+### Print what is on the nearest monster — the discovery script for debuffs
+
+```lua
+local last = 0
+
+function tick()
+  if now() - last < 1000 then return end
+  last = now()
+  local m = POEMEMORY.World.Monsters:Nearest()
+  if not m then return end
+  log(m.Rarity .. "  " .. m.Metadata)
+  for _, b in ipairs(m:Buffs()) do
+    local mine = b.SourceEntityId == POEMEMORY.Player.Id and "  (from me)" or ""
+    log("  " .. b.Id .. "  x" .. b.Charges .. mine)
+  end
+end
+```
+
 ### Print the whole belt — the other discovery script
 
 ```lua
@@ -611,6 +710,62 @@ function tick()
   end
 end
 ```
+
+### Box every enemy with your debuff — no input
+
+```lua
+local DEBUFF    = "bloodstalker_deathtouched"  -- the id to look for
+local COLOR     = "00ffff"                     -- cyan
+local ONLY_MINE = true                         -- true: only debuffs you applied (PoE2). On PoE1 set it to false
+
+function tick()
+  local me = POEMEMORY.Player.Id
+  for _, m in ipairs(POEMEMORY.World.Monsters:Within(300)) do
+    local b = m:Buff(DEBUFF)
+    if b and (not ONLY_MINE or b.SourceEntityId == me) then
+      m:Mark(COLOR, 90, 90, 4)
+    end
+  end
+end
+```
+
+As written it boxes the enemies Bloodstalker (PoE2) made "Deathtouched". Change `DEBUFF` for any other
+mark, curse or ailment.
+
+### Is my Shade still near me — no input
+
+```lua
+-- Shades: a box on each of them, its distance in the log, and a warning when none is near you.
+-- Green box = near, red box = too far away.
+
+local NAME  = "ShadowFourClone"   -- a part of the unit's name in the game data
+local RANGE = 60                  -- "near" means this close (grid units)
+local last  = 0
+
+function tick()
+  if not POEMEMORY.Area.IsMap then return end
+
+  local friends = POEMEMORY.World.Friends            -- your minions, clones and other allies
+  local shades  = friends:Matching(NAME, 1000)       -- every Shade the game knows right now
+
+  for _, s in ipairs(shades) do
+    if s.Distance <= RANGE then s:Mark("#6FCF97") else s:Mark("#FF5E6C") end
+  end
+
+  if friends:CountMatching(NAME, RANGE) == 0 then
+    notify("no Shade near you", "#FF5E6C")
+  end
+
+  if now() - last >= 1000 then                       -- once per second: write the distances to the log
+    last = now()
+    for i, s in ipairs(shades) do
+      log("Shade " .. i .. ": " .. math.floor(s.Distance) .. " away")
+    end
+  end
+end
+```
+
+Works for any minion, clone or totem: put a part of its `.Metadata` into `NAME`.
 
 ### Auto life flask — needs input
 
@@ -732,7 +887,28 @@ function tick()
 end
 ```
 
-Fires once per cooldown, on the change from cooling to ready — not on every tick.
+Fires on each change from not ready to ready — not on every tick. So it also fires when mana,
+Glory or the right weapon is back. For the cooldown alone, use `.OffCooldown` in both places of
+the script.
+
+### Glory full alert, PoE2
+
+```lua
+-- Toast when a Glory skill is full. Reads only, presses no key.
+local KEY = "Q"      -- the key of your Glory skill
+local was = nil      -- Glory on the last tick
+
+function tick()
+  local s = POEMEMORY.Player:SkillByKey(KEY)
+  if s == nil then was = nil return end
+  if was ~= nil and was < 100 and s.Glory >= 100 then
+    notify(s.Id .. ": Glory full", "f2c94c")
+  end
+  was = s.Glory
+end
+```
+
+Reads only, presses no key. `.Ready` of that skill can follow up to about half a second later.
 
 ### Cast a skill when it is ready, PoE2 — needs input
 
@@ -753,15 +929,15 @@ function tick()
 end
 ```
 
-Ready does not check mana. For an expensive skill add
-`if POEMEMORY.Player.Mana.Pct < 20 then return end`.
+`.Ready` includes mana: the script does not press while the game refuses the skill.
 
 ### Right mouse priority, PoE2 — needs input
 
 ```lua
 -- Right mouse priority.
 -- Hold the right mouse button: the game uses the right mouse skill by itself.
--- While that skill has no use left (cooldown), this script presses the fallback key instead.
+-- While that skill cannot be used - on cooldown, or the game refuses it, for example without mana -
+-- this script presses the fallback key instead.
 -- Needs "input enabled" in the SCRIPTING tab.
 
 local MAIN_SLOT = 3      -- skill bar slot of the right mouse button (1 = left, 2 = middle, 3 = right)
@@ -774,7 +950,7 @@ function tick()
   if main == nil or main.Empty or main.Ready then return end
 
   local fallback = player:SkillByKey(FALLBACK)
-  if fallback ~= nil and not fallback.Ready then return end   -- the fallback is on cooldown too
+  if fallback ~= nil and not fallback.Ready then return end   -- the fallback cannot be used either
 
   Input.Press(FALLBACK)
 end
@@ -782,7 +958,8 @@ end
 
 It presses only while the player holds the right mouse button; the game itself uses the right
 mouse skill as long as that skill has a use left. A skill with several uses counts as ready
-until its last use is gone.
+until its last use is gone. The fallback is also used while the game refuses the main skill,
+for example without mana.
 
 ### Smart dodge key, PoE2 — needs input
 
@@ -819,7 +996,7 @@ end
 ```
 
 SPACE is blocked only in a map and only while the skill on E is ready, so the dodge roll
-itself stays untouched. Ready does not check mana.
+itself stays untouched. Without mana for E the skill is not ready, so SPACE is the dodge roll.
 
 ### Long left hold, PoE2 — needs input
 
@@ -887,6 +1064,8 @@ end
 - [ ] For skills: is the skill read every tick (throttle the action, not the read), is
       every handle checked for nil, and is the decision made on `.Ready`, not `.TimeLeft`?
 - [ ] For monsters: is every screen-coordinate use gated on `.OnScreen`?
+- [ ] For debuffs on monsters: is the debuff read every tick, is `:Buff(id)` checked for nil, and is
+      `.TimeLeft` left alone (it does not count down there)?
 - [ ] Does it avoid caching anything across ticks that can change — buff state, flask
       handles, monster handles?
 - [ ] Did you tell the user to switch on **input enabled** and bind a **panic key**, if the
@@ -909,10 +1088,13 @@ end
 | Caching a flask or monster handle | believable but wrong values | re-read every tick |
 | Using screen coords without `.OnScreen` | clicks into nowhere | gate on `.OnScreen` |
 | Deciding on a skill's `.TimeLeft` | wrong with changed cooldown recovery | decide on `.Ready` |
-| Expecting `.Ready` to include mana | presses with no mana to cast | check `.Mana` as well |
+| Using `not .Ready` as a sign that a cast began | true for a refused skill too | use `.OffCooldown` or `.CastCount` |
 | Matching a skill by `.Id` as its screen name | never matches | use the slot or `:SkillByKey` |
 | Not guarding a skill handle | error on the first ticks | `if s then ... end` |
 | Reading skills only every few seconds | always nil | read every tick, throttle the action |
+| Counting on `.TimeLeft` of a monster's debuff | never reaches 0 | use `:HasBuff`, and your own `now()` clock |
+| Checking `.SourceEntityId` on PoE1 | never matches, it is always 0 | leave the check out on PoE1 |
+| Reading monster buffs only every 10 seconds | always empty | read every tick, throttle the action |
 | A `while` loop waiting for something | runaway, script skipped | return early, retry next tick |
 
 ---
@@ -921,7 +1103,7 @@ end
 
 - Human-readable API reference: `scripting-api.html`
 - Ready-made example scripts: `scripting-examples.html`
-- Skill scripts, basic to targeting (PoE2): `skill-scripts.html`
+- Skill scripts, basic to targeting, and a full set of four (PoE2): `skill-scripts.html`
 - Project site: <https://github.com/KintaroEB/POEassistantWEB>
 - Discord: <https://discord.gg/xTXfWVmEBR>
 
